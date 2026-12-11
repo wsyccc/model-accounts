@@ -4,7 +4,7 @@
 > The symptom below happened in local_llm.
 
 ## Symptom
-- 2026-10-25 on friday, local_llm v0.1.0: `pip install "local-llm @ git+ssh://git@github.com/your-github/local_llm.git@v0.1.0"` ->
+- 2026-10-25 on friday, local_llm v0.1.0: `pip install "local-llm @ git+https://github.com/wsyccc/local-llm.git@v0.1.0"` ->
   `× git rev-parse HEAD did not run successfully … fatal: ambiguous argument 'HEAD': unknown revision` -> `Failed to build 'local-llm'`.
 - `git ls-remote` showed `refs/tags/v0.1.0`, but the remote had no branch at all (pushing main was blocked by a gate
   on the caller's side at the time, so only the tag was pushed).

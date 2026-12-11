@@ -110,7 +110,7 @@ the standard library `token` (`tokenize` / `inspect` / `traceback` all break wit
 - **Gideon** (step 4): installs the package by tag and writes its own injection. The pin line (same shape as local_llm):
 
 ```
-model-accounts @ git+ssh://git@github.com/your-github/model_accounts.git@vX.Y.Z  # import: model_accounts
+model-accounts @ git+https://github.com/wsyccc/model-accounts.git@vX.Y.Z  # import: model_accounts
 ```
 
 - Upgrading = replacing the copy / changing the tag on the pin line; every version has a section in `CHANGELOG.md` stating "what callers need to do".

@@ -6,7 +6,7 @@
 
 ## 1. Installing the package and host injection (start of step 4)
 
-- Pin: `model-accounts @ git+ssh://git@github.com/your-github/model_accounts.git@v0.5.0` (install by tag; release rules in `CHANGELOG.md`).
+- Pin: `model-accounts @ git+https://github.com/wsyccc/model-accounts.git@v0.6.2` (install by tag; release rules in `CHANGELOG.md`).
 - At startup, inject into `model_accounts.host` the slots from `host.SLOTS` that are needed, at least: `host_root` (Gideon's state
   directory), `project_name` (`"gideon"`), `machine_name`, `notifier` (Gideon's own push channel), `pgcli` / `sqltext` (connect to
   the NAS harness database as `harness_token`; on the MacBook Gideon already has `ssh server-remote psql`), `secret_fetch` (reads

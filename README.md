@@ -345,6 +345,15 @@ bin/model-accounts task estimate --site harness/pod-launch --category feature \
     --meter claude/subscription --model claude-opus-5-5 --effort high
 ```
 
+Use it as a library (stdlib only, no third-party dependencies), pinned by git tag:
+
+```bash
+pip install "model-accounts @ git+https://github.com/wsyccc/model-accounts.git@v0.6.2"   # import model_accounts
+```
+
+Installing by tag over https only works while the GitHub repo is public; if it is still private you need read access
+to it (a GitHub account with access and a credential helper or token), otherwise pip fails at `git clone`.
+
 Hook tests that build a throwaway repo expect the `.venv` that `devtools/setup-dev` creates. To include the
 real-SQL ledger tests, set `MODEL_ACCOUNTS_PG_TESTS=1` with a local PostgreSQL install available.
 
