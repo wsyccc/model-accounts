@@ -1,0 +1,4 @@
+{
+  "_note": "AGENTKIT_QUOTA_FAKE pinned by the conftest session seal: every quota request from the test process and its subprocesses \"did not run\". Cases that assert readings point AGENTKIT_QUOTA_FAKE at their own replay.",
+  "raise": "test session seal: quota requests must not really be sent (AGENTKIT_QUOTA_FAKE pinned by tests/conftest.py::SEALED_ENV; cases that need readings set their own replay)"
+}

@@ -1,0 +1,295 @@
+{
+  "mutations": [
+    {
+      "label": "readgate-no-kb",
+      "why": "Decision: reading the knowledge base first is a hard gate; mutant: the read gate no longer requires the knowledge base",
+      "file": "devtools/lib/readgate.py",
+      "old": "        out += [d for d in kb.required_docs(rel) if d not in out]\n",
+      "new": "        out += []                                  # mutant: no longer requires the knowledge base\n",
+      "tests": [
+        "tests/test_devtools_read_gate.py"
+      ],
+      "expect_red": [
+        "test_code_write_needs_the_area_knowledge"
+      ],
+      "test_cmd": [
+        ".venv/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "no:cacheprovider",
+        "tests/test_devtools_read_gate.py::test_code_write_needs_the_area_knowledge"
+      ]
+    },
+    {
+      "label": "readgate-bash-mention-counts",
+      "why": "read-gate-bash-mention-is-not-a-read: mentioning a path in a command counts as having read it",
+      "file": "devtools/lib/readgate.py",
+      "old": "            if bash_full_reads(cmd, cwd) & set(accepted):",
+      "new": "            if True:",
+      "tests": [
+        "tests/test_devtools_read_gate.py"
+      ],
+      "expect_red": [
+        "test_mentioning_or_partly_reading_a_doc_is_not_reading_it"
+      ],
+      "test_cmd": [
+        ".venv/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "no:cacheprovider",
+        "tests/test_devtools_read_gate.py::test_mentioning_or_partly_reading_a_doc_is_not_reading_it"
+      ]
+    },
+    {
+      "label": "readgate-read-ignores-limit",
+      "why": "A Read with a limit also counts as a full read",
+      "file": "devtools/lib/readgate.py",
+      "old": "            if real in accepted and read_covers_file(inp, real):",
+      "new": "            if real in accepted:",
+      "tests": [
+        "tests/test_devtools_read_gate.py"
+      ],
+      "expect_red": [
+        "test_mentioning_or_partly_reading_a_doc_is_not_reading_it"
+      ],
+      "test_cmd": [
+        ".venv/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "no:cacheprovider",
+        "tests/test_devtools_read_gate.py::test_mentioning_or_partly_reading_a_doc_is_not_reading_it"
+      ]
+    },
+    {
+      "label": "kb-route-last-match-wins",
+      "why": "Route rule order reversed: serve/** swallows embedgate",
+      "file": "devtools/lib/kb.py",
+      "old": "    for pat, names in ROUTES:\n        if seg_match(pat, rp):",
+      "new": "    for pat, names in reversed(ROUTES):\n        if seg_match(pat, rp):",
+      "tests": [
+        "tests/test_kb.py"
+      ],
+      "expect_red": [
+        "test_routing_first_match_wins_and_required_docs"
+      ],
+      "test_cmd": [
+        ".venv/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "no:cacheprovider",
+        "tests/test_kb.py::test_routing_first_match_wins_and_required_docs"
+      ]
+    },
+    {
+      "label": "kb-required-docs-drops-area-docs",
+      "why": "The read gate requires only the area index, not the area design docs",
+      "file": "devtools/lib/kb.py",
+      "old": "        for d in (area_index(name),) + area(name).docs:",
+      "new": "        for d in (area_index(name),):",
+      "tests": [
+        "tests/test_devtools_read_gate.py",
+        "tests/test_kb.py"
+      ],
+      "expect_red": [
+        "test_routing_first_match_wins_and_required_docs",
+        "test_code_write_needs_the_area_knowledge"
+      ],
+      "test_cmd": [
+        ".venv/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "no:cacheprovider",
+        "tests/test_kb.py::test_routing_first_match_wins_and_required_docs",
+        "tests/test_devtools_read_gate.py::test_code_write_needs_the_area_knowledge"
+      ]
+    },
+    {
+      "label": "kb-no-stale-render",
+      "why": "Hand-edited generated indexes are no longer flagged",
+      "file": "devtools/lib/kb.py",
+      "old": "        if _read(os.path.join(repo, rel)) != text:\n            found.append(_f(\"stale-render\"",
+      "new": "        if False:\n            found.append(_f(\"stale-render\"",
+      "tests": [
+        "tests/test_kb.py"
+      ],
+      "expect_red": [
+        "test_a_clean_seeded_kb_passes_after_render_and_hand_edits_go_stale"
+      ],
+      "test_cmd": [
+        ".venv/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "no:cacheprovider",
+        "tests/test_kb.py::test_a_clean_seeded_kb_passes_after_render_and_hand_edits_go_stale"
+      ]
+    },
+    {
+      "label": "kb-no-unrouted",
+      "why": "A new code file that falls into no area is not flagged",
+      "file": "devtools/lib/kb.py",
+      "old": "        if route(rel) is None:",
+      "new": "        if False:",
+      "tests": [
+        "tests/test_kb.py"
+      ],
+      "expect_red": [
+        "test_each_finding_fires_on_a_seeded_bad_kb"
+      ],
+      "test_cmd": [
+        ".venv/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "no:cacheprovider",
+        "tests/test_kb.py::test_each_finding_fires_on_a_seeded_bad_kb"
+      ]
+    },
+    {
+      "label": "kb-no-partition-cap",
+      "why": "Many entries no longer force a split into areas",
+      "file": "devtools/lib/kb.py",
+      "old": "        if n > MAX_AREA_CARDS:",
+      "new": "        if False:",
+      "tests": [
+        "tests/test_kb.py"
+      ],
+      "expect_red": [
+        "test_partition_caps_fire"
+      ],
+      "test_cmd": [
+        ".venv/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "no:cacheprovider",
+        "tests/test_kb.py::test_partition_caps_fire"
+      ]
+    },
+    {
+      "label": "kb-cap-counts-secondary",
+      "why": "Card count includes cards from other areas listed via Also-in",
+      "file": "devtools/lib/kb.py",
+      "old": "        n = sum(1 for r in rows.values() if r[\"area\"] == a.name and r[\"depth\"] == 1)\n        if n > MAX_AREA_CARDS:",
+      "new": "        n = sum(1 for r in rows.values() if (r[\"area\"] == a.name and r[\"depth\"] == 1) or a.name in r[\"secondary\"])\n        if n > MAX_AREA_CARDS:",
+      "tests": [
+        "tests/test_kb.py"
+      ],
+      "expect_red": [
+        "test_partition_caps_fire"
+      ],
+      "test_cmd": [
+        ".venv/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "no:cacheprovider",
+        "tests/test_kb.py::test_partition_caps_fire"
+      ]
+    },
+    {
+      "label": "doclayers-kb-not-size-governed",
+      "why": "Knowledge-base docs the read gate requires reading in full are not size-governed",
+      "file": "devtools/lib/doclayers.py",
+      "old": "    out += [r for r in kb.size_governed(repo) if r not in out]\n",
+      "new": "",
+      "tests": [
+        "tests/test_doc_layers.py"
+      ],
+      "expect_red": [
+        "test_a_governed_knowledge_doc_that_outgrows_one_read_is_red",
+        "test_scan_covers_what_it_claims"
+      ],
+      "test_cmd": [
+        ".venv/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "no:cacheprovider",
+        "tests/test_doc_layers.py::test_a_governed_knowledge_doc_that_outgrows_one_read_is_red",
+        "tests/test_doc_layers.py::test_scan_covers_what_it_claims"
+      ]
+    },
+    {
+      "label": "prepush-no-tag-on-main",
+      "why": "release-tag-must-be-on-remote-main: pushing a tag does not check remote main",
+      "file": "devtools/lib/prepush.py",
+      "old": "    problems = release_problems(repo, content) or tag_on_main_problems(repo, content, remote_url)",
+      "new": "    problems = release_problems(repo, content)",
+      "tests": [
+        "tests/test_devtools_githooks.py"
+      ],
+      "expect_red": [
+        "test_pre_push_release_tag_must_be_on_remote_main"
+      ],
+      "test_cmd": [
+        ".venv/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "no:cacheprovider",
+        "tests/test_devtools_githooks.py::test_pre_push_release_tag_must_be_on_remote_main"
+      ]
+    },
+    {
+      "label": "prepush-ignores-main-in-same-push",
+      "why": "main pushed in the same push is treated as absent",
+      "file": "devtools/lib/prepush.py",
+      "old": "        if r[\"remote_ref\"] == \"refs/heads/main\" and r[\"local_sha\"] != ZERO:",
+      "new": "        if False:",
+      "tests": [
+        "tests/test_devtools_githooks.py"
+      ],
+      "expect_red": [
+        "test_pre_push_release_tag_must_be_on_remote_main"
+      ],
+      "test_cmd": [
+        ".venv/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "no:cacheprovider",
+        "tests/test_devtools_githooks.py::test_pre_push_release_tag_must_be_on_remote_main"
+      ]
+    },
+    {
+      "label": "pitfalls-mention-ignores-area-dir",
+      "why": "A mention of docs/pitfalls/<area>/x.md is not recognized = dangling mentions go undetected",
+      "file": "devtools/lib/pitfalls.py",
+      "old": "MENTION_RE = re.compile(r\"docs/pitfalls/((?:[A-Za-z0-9][A-Za-z0-9_-]*/)?[A-Za-z0-9][A-Za-z0-9._-]*\\.md)\")",
+      "new": "MENTION_RE = re.compile(r\"docs/pitfalls/([A-Za-z0-9][A-Za-z0-9._-]*\\.md)\")",
+      "tests": [
+        "tests/test_pitfalls_index.py"
+      ],
+      "expect_red": [
+        "test_each_leg_fires_on_a_seeded_bad_pitfall_dir"
+      ],
+      "test_cmd": [
+        ".venv/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "no:cacheprovider",
+        "tests/test_pitfalls_index.py::test_each_leg_fires_on_a_seeded_bad_pitfall_dir"
+      ]
+    }
+  ]
+}

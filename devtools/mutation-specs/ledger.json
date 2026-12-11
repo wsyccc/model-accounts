@@ -1,0 +1,291 @@
+{
+  "mutations": [
+    {
+      "label": "scrub-misses-anthropic-keys",
+      "why": "Rule 9: ledger records are redacted before hitting disk; missing the sk- shape = a key embedded in the text reaches the local queue and then the NAS",
+      "file": "src/model_accounts/ledger.py",
+      "old": "    r\"sk-[A-Za-z0-9_\\-]{8,}\"\n    r\"|eyJ",
+      "new": "    r\"sk-NEVER-MATCHES\"\n    r\"|eyJ",
+      "tests": [
+        "tests/test_ledger_outbox.py"
+      ],
+      "expect_red": [
+        "test_every_string_value_is_scrubbed_before_it_hits_disk"
+      ]
+    },
+    {
+      "label": "record-raises-in-the-hot-path",
+      "why": "Rule 1: shadow writes never raise; raising = a single ledger record blows up the spawn / switch path",
+      "file": "src/model_accounts/ledger.py",
+      "old": "    except Exception as e:  # noqa: BLE001\n        _warn_once(type(e).__name__)\n        return 0",
+      "new": "    except Exception as e:  # noqa: BLE001\n        raise",
+      "tests": [
+        "tests/test_ledger_mirror.py",
+        "tests/test_ledger_outbox.py"
+      ],
+      "expect_red": [
+        "test_a_broken_outbox_never_changes_the_hot_path"
+      ]
+    },
+    {
+      "label": "probe-rejected-recorded-as-clear",
+      "why": "Mapping: a server rejection (429 / rejected) must be recorded as rate_limited; recording it as clear = the ledger says usable",
+      "file": "src/model_accounts/ledgermirror.py",
+      "old": "    if rejected:\n        ra = info[\"reset\"]",
+      "new": "    if False:\n        ra = info[\"reset\"]",
+      "tests": [
+        "tests/test_ledger_mirror.py::test_claude_probe_translation"
+      ],
+      "expect_red": [
+        "test_claude_probe_translation"
+      ]
+    },
+    {
+      "label": "apileg-update-stops-mirroring",
+      "why": "Every read-modify-write of API-leg state must be shadow-written (subscription exhausted / recovered, API cap, bad key)",
+      "file": "src/model_accounts/apileg.py",
+      "old": "    try:\n        (mirror or _mirror)(before, st, ts)\n    except Exception:  # noqa: BLE001\n        pass\n    return out",
+      "new": "    return out  # mutant: no shadow write",
+      "tests": [
+        "tests/test_ledger_mirror.py"
+      ],
+      "expect_red": [
+        "test_apileg_state_changes_are_mirrored"
+      ]
+    },
+    {
+      "label": "codex-health-stops-mirroring",
+      "why": "codex cooldown / release must be shadow-written",
+      "file": "src/model_accounts/codexauto.py",
+      "old": "        _save_private_json(path, {\"version\": 1, \"accounts\": accounts})\n    _ledger_health(account, limited_until, reason, ts)",
+      "new": "        _save_private_json(path, {\"version\": 1, \"accounts\": accounts})",
+      "tests": [
+        "tests/test_ledger_mirror.py"
+      ],
+      "expect_red": [
+        "test_codex_health_is_mirrored"
+      ]
+    },
+    {
+      "label": "flush-drops-the-batch-when-unreachable",
+      "why": "Unreachable = keep for next time; dropping = observations from that period never reach the ledger",
+      "file": "src/model_accounts/ledgerdb.py",
+      "old": "                _fail(e)\n                pending = chunk + pending\n                break",
+      "new": "                _fail(e)\n                break",
+      "tests": [
+        "tests/test_ledger_outbox.py"
+      ],
+      "expect_red": [
+        "test_flush_keeps_everything_when_the_ledger_is_missing_or_unreachable"
+      ]
+    },
+    {
+      "label": "lock-order-unsorted",
+      "why": "Advisory locks must be taken sorted by (account, scope) so two machines flushing overlapping keys cannot deadlock",
+      "file": "src/model_accounts/ledgerdb.py",
+      "old": "    stmts = [s for r in sorted(recs, key=_lock_order) for s in statements(r)]",
+      "new": "    stmts = [s for r in recs for s in statements(r)]",
+      "tests": [
+        "tests/test_ledger_outbox.py"
+      ],
+      "expect_red": [
+        "test_advisory_locks_are_taken_in_key_order"
+      ]
+    },
+    {
+      "label": "migrate-keeps-expired-limits",
+      "why": "migrate-local takes only unexpired entries; taking expired ones = re-blocks accounts that recovered long ago",
+      "file": "src/model_accounts/ledgermigrate.py",
+      "old": "        return rec.get(\"until\") is None or float(rec[\"until\"]) > now",
+      "new": "        return True",
+      "tests": [
+        "tests/test_ledger_migrate.py"
+      ],
+      "expect_red": [
+        "test_collect_keeps_only_what_is_still_live"
+      ]
+    },
+    {
+      "label": "flush-rc-forgives-resident-machines",
+      "why": "A resident machine that cannot reach the NAS must return rc 1 (the scheduled job alerts on it); only a laptop away from home may return 0",
+      "file": "src/model_accounts/ledgercli.py",
+      "old": "    if res.get(\"kind\") in (\"unreachable\", \"unknown_outcome\") and unreachable_ok and not res.get(\"rejected\"):",
+      "new": "    if res.get(\"kind\") in (\"unreachable\", \"unknown_outcome\") and not res.get(\"rejected\"):",
+      "tests": [
+        "tests/test_ledger_cli.py"
+      ],
+      "expect_red": [
+        "test_flush_rc_table"
+      ]
+    },
+    {
+      "label": "init-grants-usage-to-harness-ro",
+      "why": "harness_ro may only read the dashboard tables; not usage / event / the observation log",
+      "file": "src/model_accounts/ledgerdb.py",
+      "old": "RO_TABLES = (T_VERSION, T_LIMIT, T_QUOTA, T_CREDIT, T_COLLECTOR)",
+      "new": "RO_TABLES = (T_VERSION, T_LIMIT, T_QUOTA, T_CREDIT, T_COLLECTOR, T_USAGE)",
+      "tests": [
+        "tests/test_ledger_sql.py"
+      ],
+      "expect_red": [
+        "test_init_sql_is_idempotent_and_grants_only_the_board_tables"
+      ]
+    },
+    {
+      "label": "flush-without-the-flush-lock",
+      "why": "dev-review B1: two interleaved flushes delete each other's inflight batch; only one process may flush at a time",
+      "file": "src/model_accounts/ledgerdb.py",
+      "old": "        fcntl.flock(fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)\n    except OSError:",
+      "new": "        pass  # mutant: no flush lock\n    except OSError:",
+      "tests": [
+        "tests/test_ledger_outbox.py::test_a_second_flush_while_one_is_running_does_nothing"
+      ],
+      "expect_red": [
+        "test_a_second_flush_while_one_is_running_does_nothing"
+      ]
+    },
+    {
+      "label": "empty-inflight-blocks-forever",
+      "why": "dev-review B3: not deleting an empty inflight = every later flush reports 'ok, sent 0'",
+      "file": "src/model_accounts/ledgerdb.py",
+      "old": "        if os.path.exists(inflight) and not L.read_lines(inflight):\n            os.unlink(inflight)",
+      "new": "        if False:\n            os.unlink(inflight)",
+      "tests": [
+        "tests/test_ledger_outbox.py::test_an_empty_inflight_does_not_block_later_flushes"
+      ],
+      "expect_red": [
+        "test_an_empty_inflight_does_not_block_later_flushes"
+      ]
+    },
+    {
+      "label": "every-sql-error-is-a-bad-record",
+      "why": "dev-review B2: database-level errors (disk full / permissions / missing table) are not this record's fault; keep the whole batch; only SQLSTATE 22 / 23 are singled out",
+      "file": "src/model_accounts/ledgerdb.py",
+      "old": "    return code[:2] in DATA_SQLSTATE_CLASSES",
+      "new": "    return True  # mutant: every SQL error is a bad record",
+      "tests": [
+        "tests/test_ledger_outbox.py::test_database_wide_errors_keep_the_whole_batch"
+      ],
+      "expect_red": [
+        "test_database_wide_errors_keep_the_whole_batch"
+      ]
+    },
+    {
+      "label": "short-write-counted-as-done",
+      "why": "os.write does not guarantee a full write; a half line corrupts the next good record",
+      "file": "src/model_accounts/ledger.py",
+      "old": "                n = os.write(fd, view)\n                view = view[n:]",
+      "new": "                n = os.write(fd, view)\n                view = view[len(view):]",
+      "tests": [
+        "tests/test_ledger_outbox.py::test_short_writes_and_unicode_line_separators"
+      ],
+      "expect_red": [
+        "test_short_writes_and_unicode_line_separators"
+      ]
+    },
+    {
+      "label": "scrub-misses-key-fragments",
+      "why": "dev-review B4: local state truncated the tail first, so the remaining key body no longer looks like a key; long tokens are always redacted as credential fragments",
+      "file": "src/model_accounts/ledger.py",
+      "old": "    r\"|(?i:bearer)\\s+[A-Za-z0-9_\\-.=]{12,}\"\n    r\"|[A-Za-z0-9_]{32,}\")",
+      "new": "    r\"|(?i:bearer)\\s+[A-Za-z0-9_\\-.=]{12,}\")",
+      "tests": [
+        "tests/test_ledger_mirror.py::test_a_key_cut_in_half_by_truncation_is_still_scrubbed"
+      ],
+      "expect_red": [
+        "test_a_key_cut_in_half_by_truncation_is_still_scrubbed"
+      ]
+    },
+    {
+      "label": "threshold-marks-reach-the-ledger",
+      "why": "dev-review M1: exhaustion judged by the caller's threshold (src=probe / recheck) is policy, not fact, and stays out of limit_state",
+      "file": "src/model_accounts/ledgermirror.py",
+      "old": "        if AL.legacy_mark_src(m) not in AL.MARK_SRC_FACTS:\n            continue\n",
+      "new": "",
+      "tests": [
+        "tests/test_ledger_mirror.py::test_apileg_state_changes_are_mirrored"
+      ],
+      "expect_red": [
+        "test_apileg_state_changes_are_mirrored"
+      ]
+    },
+    {
+      "label": "bad-key-shares-the-account-limit-cell",
+      "why": "A bad key sharing a cell with the account cap: clearing the cap also clears the bad key",
+      "file": "src/model_accounts/ledgermirror.py",
+      "old": "                               scope=\"key:\" + L.fp8(ak), fp=ak,",
+      "new": "                               fp=ak,",
+      "tests": [
+        "tests/test_ledger_mirror.py::test_bad_key_is_recorded_in_its_own_scope"
+      ],
+      "expect_red": [
+        "test_bad_key_is_recorded_in_its_own_scope"
+      ]
+    },
+    {
+      "label": "codex-health-cuts-before-scrub",
+      "why": "dev-review B4: truncating before redacting puts the cut inside a key; the remaining hyphenated body matches no rule",
+      "file": "src/model_accounts/ledgermirror.py",
+      "old": "                        note=str(reason or \"\"))]   # do not truncate here first",
+      "new": "                        note=str(reason or \"\")[-L.NOTE_MAX:])]   # do not truncate here first",
+      "tests": [
+        "tests/test_ledger_mirror.py::test_a_key_cut_in_half_by_truncation_is_still_scrubbed"
+      ],
+      "expect_red": [
+        "test_a_key_cut_in_half_by_truncation_is_still_scrubbed"
+      ]
+    },
+    {
+      "label": "note-cuts-before-scrub",
+      "why": "dev-review B4: truncating the summary before redacting = the same leak",
+      "file": "src/model_accounts/ledger.py",
+      "old": "    return scrub(\" \".join(str(text or \"\").split()))[-NOTE_MAX:]",
+      "new": "    return scrub(\" \".join(str(text or \"\").split())[-NOTE_MAX:])",
+      "tests": [
+        "tests/test_ledger_mirror.py::test_a_key_cut_in_half_by_truncation_is_still_scrubbed"
+      ],
+      "expect_red": [
+        "test_a_key_cut_in_half_by_truncation_is_still_scrubbed"
+      ]
+    },
+    {
+      "label": "torn-line-not-terminated",
+      "why": "A previous process killed mid-write leaves a half line: without adding a newline first, the next good record is glued onto it and lost",
+      "file": "src/model_accounts/ledger.py",
+      "old": "        if start and os.pread(fd, 1, start - 1) != b\"\\n\":",
+      "new": "        if False:",
+      "tests": [
+        "tests/test_ledger_outbox.py::test_a_torn_append_never_eats_the_next_record"
+      ],
+      "expect_red": [
+        "test_a_torn_append_never_eats_the_next_record"
+      ]
+    },
+    {
+      "label": "failed-append-not-truncated",
+      "why": "An error mid-write (disk full) without truncating back: the leftover half line corrupts the next good record",
+      "file": "src/model_accounts/ledger.py",
+      "old": "            os.ftruncate(fd, start)\n            raise",
+      "new": "            raise  # mutant: do not truncate back to the pre-write length",
+      "tests": [
+        "tests/test_ledger_outbox.py::test_a_torn_append_never_eats_the_next_record"
+      ],
+      "expect_red": [
+        "test_a_torn_append_never_eats_the_next_record"
+      ]
+    },
+    {
+      "label": "requeue-keeps-unreadable-in-rejected",
+      "why": "Unreadable lines stay in rejected: status is rc 1 forever and the documented fix cannot clear them",
+      "file": "src/model_accounts/ledgerdb.py",
+      "old": "            L.write_all(os.path.join(d, L.UNREADABLE), \"\".join(ln + \"\\n\" for ln in bad))\n        if os.path.exists(os.path.join(d, L.REJECTED)):",
+      "new": "            L.write_all(os.path.join(d, L.UNREADABLE), \"\".join(ln + \"\\n\" for ln in bad))\n        if not bad and os.path.exists(os.path.join(d, L.REJECTED)):",
+      "tests": [
+        "tests/test_ledger_outbox.py::test_rejected_records_can_be_requeued"
+      ],
+      "expect_red": [
+        "test_rejected_records_can_be_requeued"
+      ]
+    }
+  ]
+}

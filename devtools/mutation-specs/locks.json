@@ -1,0 +1,1040 @@
+{
+  "mutations": [
+    {
+      "label": "conftest-seal-lets-lan-through",
+      "why": "The test network seal allows loopback only: opening it = a test with a wrong address sends requests to the host's real engine",
+      "file": "tests/conftest.py",
+      "old": "return ipaddress.ip_address(str(host).split(\"%\")[0]).is_loopback",
+      "new": "return bool(host)",
+      "tests": [
+        "tests/test_conftest_seal.py"
+      ],
+      "expect_red": [
+        "test_only_loopback_is_allowed"
+      ]
+    },
+    {
+      "label": "gatebypass-forgets-no-verify",
+      "why": "Hard rule: --no-verify is forbidden in every form",
+      "file": "devtools/lib/gatebypass.py",
+      "old": "        if a == \"--no-verify\":",
+      "new": "        if a == \"--no-verify-x\":",
+      "tests": [
+        "tests/test_devtools_gatebypass.py"
+      ]
+    },
+    {
+      "label": "pipeverdict-forgets-git-push",
+      "why": "git push's rc is the only verdict on whether the push landed; piping into tail loses it",
+      "file": "devtools/lib/pipeverdict.py",
+      "old": "_RC_ONLY_GIT_SUBS = frozenset({\"push\", \"commit\"})",
+      "new": "_RC_ONLY_GIT_SUBS = frozenset({\"commit\"})",
+      "tests": [
+        "tests/test_devtools_pipeverdict.py"
+      ]
+    },
+    {
+      "label": "readgate-skips-review-guide",
+      "why": "REVIEW_GUIDE.md must be read before writing code",
+      "file": "devtools/lib/readgate.py",
+      "old": "    if needs_guide(rel):\n        out.append(GUIDE)\n",
+      "new": "    if False:\n        out.append(GUIDE)\n",
+      "tests": [
+        "tests/test_devtools_read_gate.py"
+      ],
+      "expect_red": [
+        "test_code_write_needs_review_guide_too"
+      ]
+    },
+    {
+      "label": "prepush-trusts-rc-alone",
+      "why": "rc=0 but no test ran / report unreadable = undecidable; the push must be rejected",
+      "file": "devtools/lib/prepush.py",
+      "old": "    if counts[\"tests\"] <= 0 or counts[\"failures\"] or counts[\"errors\"]:",
+      "new": "    if False:",
+      "tests": [
+        "tests/test_devtools_githooks.py::test_judge_needs_a_real_green_report"
+      ]
+    },
+    {
+      "label": "doclayers-cap-raised",
+      "why": "The caps come from measuring the Read tool; raising them = opened but not actually read",
+      "file": "devtools/lib/doclayers.py",
+      "old": "\nMAX_BYTES = 40_000\n",
+      "new": "\nMAX_BYTES = 60_000\n",
+      "tests": [
+        "tests/test_doc_layers.py"
+      ],
+      "expect_red": [
+        "test_limits_stay_inside_what_the_read_tool_can_read"
+      ]
+    },
+    {
+      "label": "commit-msg-regates-merges",
+      "why": "A merge commit's changes already passed the gates on their branches; gating again = merges get stuck",
+      "file": "devtools/lib/githookcli.py",
+      "old": "    if gd and os.path.exists(os.path.join(gd, \"MERGE_HEAD\")):",
+      "new": "    if False:",
+      "tests": [
+        "tests/test_devtools_githooks.py::test_commit_msg_does_not_regate_a_merge"
+      ]
+    },
+    {
+      "label": "bash-gate-drops-docs-sync",
+      "why": "One gate missing from the combined Bash gate = it never fires",
+      "file": "devtools/hooks/bash_gate.py",
+      "old": "(\"safe-prose\", _safe_prose), (\"docs-sync\", _docs_sync))",
+      "new": "(\"safe-prose\", _safe_prose))",
+      "tests": [
+        "tests/test_devtools_bash_gate.py"
+      ],
+      "expect_red": [
+        "test_docs_sync_blocks_new_code_without_docs"
+      ]
+    },
+    {
+      "label": "doc-teaches-a-bad-flag",
+      "why": "Copying from the docs errors out = everyone who follows them burns an extra round",
+      "file": "docs/design/dev-gates.md",
+      "old": "devtools/mutate check --spec devtools/mutation-specs/locks.json",
+      "new": "devtools/mutate check --spek devtools/mutation-specs/locks.json",
+      "tests": [
+        "tests/test_doc_flag_parity.py"
+      ],
+      "expect_red": [
+        "test_real_repo_docs_only_teach_flags_the_tools_accept"
+      ]
+    },
+    {
+      "label": "docdefaults-ignores-a-different-value",
+      "why": "A number restated in docs that differs from code = a second source of truth; if the comparison leg only flags 'value not extractable', a wrong default passes (while the repo had no numeric constants the real-doc case was always empty; the teeth are in the planted example)",
+      "file": "devtools/lib/docdefaults.py",
+      "old": "                if a is None or b is None or a != b:",
+      "new": "                if a is None or b is None:",
+      "tests": [
+        "tests/test_doc_default_parity.py"
+      ],
+      "expect_red": [
+        "test_lint_has_teeth_on_planted_violations"
+      ]
+    },
+    {
+      "label": "pick-for-gives-without-enough",
+      "why": "Having quota is not the same as enough to finish: handing out an account that is 'not enough' -> hits the limit midway",
+      "file": "src/model_accounts/pool.py",
+      "old": "                if v[\"ok\"]:\n",
+      "new": "                if v[\"ok\"] is not None:\n",
+      "tests": [
+        "tests/test_pick_for.py::test_insufficient_account_is_skipped_for_one_that_can_finish"
+      ],
+      "expect_red": [
+        "test_insufficient_account_is_skipped_for_one_that_can_finish"
+      ]
+    },
+    {
+      "label": "pick-for-ignores-reservations",
+      "why": "In-flight usage not subtracted -> the same account gets two jobs it cannot finish",
+      "file": "src/model_accounts/taskcost.py",
+      "old": "        rem = cap - used - res\n",
+      "new": "        rem = cap - used\n",
+      "tests": [
+        "tests/test_pick_for.py::test_open_tickets_reserve_quota_for_later_picks"
+      ],
+      "expect_red": [
+        "test_open_tickets_reserve_quota_for_later_picks"
+      ]
+    },
+    {
+      "label": "pick-calib-no-fresh-probe",
+      "why": "Decision D1: when the reading is unavailable, do one live probe first; not probing = blind handout / falls down the order",
+      "file": "src/model_accounts/pool.py",
+      "old": "                if v[\"ok\"] is None or _unreadable(meter, rd):\n",
+      "new": "                if False:\n",
+      "tests": [
+        "tests/test_pick_for.py::test_unreadable_quota_is_probed_once_more_before_going_blind"
+      ],
+      "expect_red": [
+        "test_unreadable_quota_is_probed_once_more_before_going_blind"
+      ]
+    },
+    {
+      "label": "pick-calib-reasoning-priced-as-input",
+      "why": "Reasoning tokens priced as input when converting to dollars -> token-based estimate 5x too small",
+      "file": "src/model_accounts/plans.py",
+      "old": "        rate = p[\"output\"] if k == \"reasoning\" else p[k]\n",
+      "new": "        rate = p[\"input\"] if k == \"reasoning\" else p[k]\n",
+      "tests": [
+        "tests/test_plans.py::test_usd_prices_reasoning_as_output_and_cache_at_their_own_rates"
+      ],
+      "expect_red": [
+        "test_usd_prices_reasoning_as_output_and_cache_at_their_own_rates"
+      ]
+    },
+    {
+      "label": "pick-calib-factor-not-applied",
+      "why": "Self-learning: the daily summary's correction factor is not applied to estimates -> always underestimates and never learns",
+      "file": "src/model_accounts/taskcost.py",
+      "old": "    need = {w: round(v * fac[\"value\"], 3) for w, v in raw.items()} if fac else dict(raw)\n",
+      "new": "    need = dict(raw)\n",
+      "tests": [
+        "tests/test_taskcost.py::test_estimate_multiplies_calibration_factor_but_keeps_raw"
+      ],
+      "expect_red": [
+        "test_estimate_multiplies_calibration_factor_but_keeps_raw"
+      ]
+    },
+    {
+      "label": "pick-calib-rates-use-concurrent-segments",
+      "why": "Concurrent segments mixed into the 'percentage points per dollar' calibration -> others' usage counted against this job, k too large",
+      "file": "src/model_accounts/taskcost.py",
+      "old": "        if not isinstance(s, Mapping) or s.get(\"outcome\") != \"ok\" or int(_num(s.get(\"overlap\")) or 0) > 0:\n",
+      "new": "        if not isinstance(s, Mapping) or s.get(\"outcome\") != \"ok\":\n",
+      "tests": [
+        "tests/test_taskcost.py::test_rates_use_clean_segments_only_and_ratio_of_sums"
+      ],
+      "expect_red": [
+        "test_rates_use_clean_segments_only_and_ratio_of_sums"
+      ]
+    },
+    {
+      "label": "pick-calib-gate-counts-partial-read",
+      "why": "Decision: the pre-estimate hard gate requires reading the summary; a partial read with a limit passing = not read",
+      "file": "src/model_accounts/calibgate.py",
+      "old": "                if lim < n:\n",
+      "new": "                if False:\n",
+      "tests": [
+        "tests/test_taskcalib.py::test_calib_gate_blocks_estimate_until_latest_summary_is_fully_read"
+      ],
+      "expect_red": [
+        "test_calib_gate_blocks_estimate_until_latest_summary_is_fully_read"
+      ]
+    },
+    {
+      "label": "pick-calib-paid-ignores-dollars",
+      "why": "Decision D4: a paid key is handed out even when the dollar estimate exceeds the registered credit -> real money spent",
+      "file": "src/model_accounts/pool.py",
+      "old": "    if left < usd:\n",
+      "new": "    if False:\n",
+      "tests": [
+        "tests/test_pick_for.py::test_paid_key_is_judged_by_estimated_dollars_against_registered_credit"
+      ],
+      "expect_red": [
+        "test_paid_key_is_judged_by_estimated_dollars_against_registered_credit"
+      ]
+    },
+    {
+      "label": "pick-calib-fresh-probe-ignores-verdict",
+      "why": "review B1: the live probe keeps only the percentage and drops the provider's rate-limit / exhausted verdict -> a 429 account gets dispatched",
+      "file": "src/model_accounts/pool.py",
+      "old": "                    if fr[\"state\"] == \"blocked\":\n",
+      "new": "                    if False:\n",
+      "tests": [
+        "tests/test_pick_for.py::test_fresh_probe_that_says_limited_is_not_given"
+      ],
+      "expect_red": [
+        "test_fresh_probe_that_says_limited_is_not_given"
+      ]
+    },
+    {
+      "label": "pick-calib-cold-start-not-probed",
+      "why": "review M1: cold start with no estimate and no reading is judged 'enough' without a live probe first",
+      "file": "src/model_accounts/pool.py",
+      "old": "                if v[\"ok\"] is None or _unreadable(meter, rd):\n",
+      "new": "                if v[\"ok\"] is None:\n",
+      "tests": [
+        "tests/test_pick_for.py::test_cold_start_with_nothing_readable_probes_before_giving"
+      ],
+      "expect_red": [
+        "test_cold_start_with_nothing_readable_probes_before_giving"
+      ]
+    },
+    {
+      "label": "pick-calib-paid-no-reservation",
+      "why": "review M6: paid tickets do not reserve dollars -> the same credit handed to two jobs",
+      "file": "src/model_accounts/pool.py",
+      "old": "    left = room - reserved_usd\n",
+      "new": "    left = room\n",
+      "tests": [
+        "tests/test_pick_for.py::test_paid_in_flight_tickets_reserve_dollars_on_the_same_key"
+      ],
+      "expect_red": [
+        "test_paid_in_flight_tickets_reserve_dollars_on_the_same_key"
+      ]
+    },
+    {
+      "label": "pick-calib-resumed-scaled-by-first-plan",
+      "why": "review M8: a resumed job spanning plans converts all segments by the first segment's account -> underestimate",
+      "file": "src/model_accounts/taskcost.py",
+      "old": "                f, a = plan_factor(str(s.get(\"account\") or \"\"), account, w)   # per-window multiplier (Ultra 5h != 7d)\n",
+      "new": "                f, a = plan_factor(str((list(samples)[0] or {}).get(\"account\") or \"\"), account, w)\n",
+      "tests": [
+        "tests/test_taskcost.py::test_resumed_segments_on_different_plans_are_each_scaled_by_their_own_plan"
+      ],
+      "expect_red": [
+        "test_resumed_segments_on_different_plans_are_each_scaled_by_their_own_plan"
+      ]
+    },
+    {
+      "label": "pick-calib-rate-from-few-points",
+      "why": "review M5: conversions from only one or two (or 0) accumulated percentage points are used -> estimate becomes 0",
+      "file": "src/model_accounts/taskcost.py",
+      "old": "            and int(_num(row.get(\"n\")) or 0) >= MIN_SAMPLES and (_num(row.get(\"pct\")) or 0.0) >= RATE_MIN_PCT)\n",
+      "new": "            and int(_num(row.get(\"n\")) or 0) >= MIN_SAMPLES)\n",
+      "tests": [
+        "tests/test_taskcost.py::test_rate_needs_enough_percent_points_and_positive_k"
+      ],
+      "expect_red": [
+        "test_rate_needs_enough_percent_points_and_positive_k"
+      ]
+    },
+    {
+      "label": "pick-calib-nan-is-a-number",
+      "why": "review M4: NaN / inf treated as numbers -> all comparisons False, 'not enough' judged 'enough'",
+      "file": "src/model_accounts/taskcost.py",
+      "old": "    if isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v):\n",
+      "new": "    if isinstance(v, (int, float)) and not isinstance(v, bool):\n",
+      "tests": [
+        "tests/test_taskcost.py::test_non_finite_numbers_never_reach_the_estimate"
+      ],
+      "expect_red": [
+        "test_non_finite_numbers_never_reach_the_estimate"
+      ]
+    },
+    {
+      "label": "pick-calib-earlier-ticket-not-overlapped",
+      "why": "review #23: a later ticket does not mark the earlier one as concurrent -> dirty segments enter the calibration",
+      "file": "src/model_accounts/taskcost.py",
+      "old": "                t[\"overlap\"] = int(t.get(\"overlap\") or 0) + 1      # the later ticket also marks the earlier one as concurrent (review #23)\n",
+      "new": "                pass\n",
+      "tests": [
+        "tests/test_taskcost.py::test_a_ticket_opened_later_marks_the_earlier_one_as_overlapped"
+      ],
+      "expect_red": [
+        "test_a_ticket_opened_later_marks_the_earlier_one_as_overlapped"
+      ]
+    },
+    {
+      "label": "pick-calib-gate-broken-is-cold-start",
+      "why": "review M2: a broken calibration.json passes as a cold start",
+      "file": "src/model_accounts/calibgate.py",
+      "old": "    if state != \"ok\":\n",
+      "new": "    if False:\n",
+      "tests": [
+        "tests/test_taskcalib.py::test_calib_gate_broken_index_and_bad_regex_block_not_pass"
+      ],
+      "expect_red": [
+        "test_calib_gate_broken_index_and_bad_regex_block_not_pass"
+      ]
+    },
+    {
+      "label": "pick-calib-gate-denied-read-counts",
+      "why": "review #2: a Read denied by a hook also counts as read",
+      "file": "src/model_accounts/calibgate.py",
+      "old": "                elif c.get(\"type\") == \"tool_result\" and c.get(\"tool_use_id\") and not c.get(\"is_error\"):\n",
+      "new": "                elif c.get(\"type\") == \"tool_result\" and c.get(\"tool_use_id\"):\n",
+      "tests": [
+        "tests/test_taskcalib.py::test_calib_gate_counts_only_real_full_reads"
+      ],
+      "expect_red": [
+        "test_calib_gate_counts_only_real_full_reads"
+      ]
+    },
+    {
+      "label": "pick-calib-gate-piped-cat-counts",
+      "why": "review #34: cat x | head also counts as a full read",
+      "file": "src/model_accounts/calibgate.py",
+      "old": "        if cut or cond or i >= len(seg)",
+      "new": "        if cond or i >= len(seg)",
+      "tests": [
+        "tests/test_taskcalib.py::test_calib_gate_counts_only_real_full_reads"
+      ],
+      "expect_red": [
+        "test_calib_gate_counts_only_real_full_reads"
+      ]
+    },
+    {
+      "label": "pick-calib-censored-over-dropped",
+      "why": "review #21: jobs truncated by a limit with lower bound already > 1 are excluded from the correction factor -> drops the strongest underestimate signal",
+      "file": "src/model_accounts/taskcalib.py",
+      "old": "            if v is not None and (done or v > 1.0):\n",
+      "new": "            if v is not None and done:\n",
+      "tests": [
+        "tests/test_taskcalib.py::test_censored_units_already_over_estimate_count_and_zero_estimates_are_listed"
+      ],
+      "expect_red": [
+        "test_censored_units_already_over_estimate_count_and_zero_estimates_are_listed"
+      ]
+    },
+    {
+      "label": "pick-calib-publish-on-broken-source",
+      "why": "review M7: publishing even though the source is unreadable -> a good correction factor is overwritten with nothing",
+      "file": "src/model_accounts/pickcli.py",
+      "old": "    if broken:\n",
+      "new": "    if False:\n",
+      "tests": [
+        "tests/test_taskcalib.py::test_cli_calibrate_does_not_publish_when_a_source_is_unreadable"
+      ],
+      "expect_red": [
+        "test_cli_calibrate_does_not_publish_when_a_source_is_unreadable"
+      ]
+    },
+    {
+      "label": "pick-calib-seed-type-unchecked",
+      "why": "review round 2 must 1: seed fields not type-checked -> one bad row enters the ledger and every later pick raises",
+      "file": "src/model_accounts/taskcost.py",
+      "old": "    if not isinstance(v, str) or not v.strip():\n        raise _SeedBad(\"%s must be a non-empty string\" % k)\n    return v\n",
+      "new": "    return v\n",
+      "tests": [
+        "tests/test_taskcost.py::test_bad_seed_rows_never_land_and_never_echo_their_values"
+      ],
+      "expect_red": [
+        "test_bad_seed_rows_never_land_and_never_echo_their_values"
+      ]
+    },
+    {
+      "label": "pick-calib-seed-echoes-value",
+      "why": "review round 2 must 1: a bad-row error echoes the Python exception text (including the caller's value, Rule 9)",
+      "file": "src/model_accounts/taskcost.py",
+      "old": "            bad.append(\"line %d: malformed (%s)\" % (i + 1, type(e).__name__))\n",
+      "new": "            bad.append(\"line %d: malformed (%s)\" % (i + 1, e))\n",
+      "tests": [
+        "tests/test_taskcost.py::test_bad_seed_rows_never_land_and_never_echo_their_values"
+      ],
+      "expect_red": [
+        "test_bad_seed_rows_never_land_and_never_echo_their_values"
+      ]
+    },
+    {
+      "label": "pick-calib-resumed-tail-paired",
+      "why": "review round 2 must 2: the resumed tail compared against the whole-job estimate -> factor pinned at the floor",
+      "file": "src/model_accounts/taskcalib.py",
+      "old": "        if i in is_tail or not isinstance(est, Mapping):\n",
+      "new": "        if not isinstance(est, Mapping):\n",
+      "tests": [
+        "tests/test_taskcalib.py::test_resumed_tail_on_another_meter_is_not_paired_as_a_whole_task"
+      ],
+      "expect_red": [
+        "test_resumed_tail_on_another_meter_is_not_paired_as_a_whole_task"
+      ]
+    },
+    {
+      "label": "pick-calib-gate-empty-dir-passes",
+      "why": "review round 2 must 3: an empty directory (unmounted mount point) passes as cold start -> the gate is permanently disabled",
+      "file": "src/model_accounts/calibgate.py",
+      "old": "    if state == \"none\":\n        return 2, (",
+      "new": "    if state == \"none\":\n        return 0, (",
+      "tests": [
+        "tests/test_taskcalib.py::test_calib_gate_missing_or_empty_dir_blocks_with_the_way_out"
+      ],
+      "expect_red": [
+        "test_calib_gate_missing_or_empty_dir_blocks_with_the_way_out"
+      ]
+    },
+    {
+      "label": "pick-calib-gate-pending-use-counts",
+      "why": "review round 2 must 4: a tool_use without a result (i.e. this very call) also counts as read",
+      "file": "src/model_accounts/calibgate.py",
+      "old": "        if uid and uid in done:\n",
+      "new": "        if True:\n",
+      "tests": [
+        "tests/test_taskcalib.py::test_calib_gate_needs_a_successful_result_and_the_agents_own_transcript"
+      ],
+      "expect_red": [
+        "test_calib_gate_needs_a_successful_result_and_the_agents_own_transcript"
+      ]
+    },
+    {
+      "label": "pick-calib-settled-spend-forgotten",
+      "why": "review round 2 must 5: a paid ticket releases its reservation on close before the mirror has deducted it -> the same credit handed out twice",
+      "file": "src/model_accounts/taskcost.py",
+      "old": "        held += float(_num(x.get(\"usd\")) or 0.0)\n",
+      "new": "        pass\n",
+      "tests": [
+        "tests/test_pick_for.py::test_paid_in_flight_tickets_reserve_dollars_on_the_same_key"
+      ],
+      "expect_red": [
+        "test_paid_in_flight_tickets_reserve_dollars_on_the_same_key"
+      ]
+    },
+    {
+      "label": "reserve-strict-greater",
+      "why": "Decision (2026-12-05): weekly usage >= 90% means no handout; using > still dispatches at exactly 90%",
+      "file": "src/model_accounts/reserve.py",
+      "old": "        if used is None or ln is None or used < ln:\n",
+      "new": "        if used is None or ln is None or used <= ln:\n",
+      "tests": [
+        "tests/test_reserve.py"
+      ],
+      "expect_red": [
+        "test_hit_is_at_or_over_the_line_and_counts_per_model_week_axes"
+      ]
+    },
+    {
+      "label": "reserve-claudepool-ignores-line",
+      "why": "Generic picking (Gideon runner / dev-harness spawn points) ignores the reserve line = the 10% kept for the owner is consumed by automated jobs",
+      "file": "src/model_accounts/claudepool.py",
+      "old": "    probes = {n: RV.apply(L.claude_id(n), d) for n, d in probes.items()}\n",
+      "new": "    probes = dict(probes)\n",
+      "tests": [
+        "tests/test_reserve.py"
+      ],
+      "expect_red": [
+        "test_claude_pool_skips_a_reserved_account_and_says_reserved_not_exhausted"
+      ]
+    },
+    {
+      "label": "reserve-pick-for-no-cap",
+      "why": "The fit check ignores the reserve line: 85% used + 10% estimated still goes to claude",
+      "file": "src/model_accounts/pool.py",
+      "old": "    if account and RV.lines(account):\n",
+      "new": "    if False:\n",
+      "tests": [
+        "tests/test_reserve.py"
+      ],
+      "expect_red": [
+        "test_pick_for_counts_the_estimate_against_the_reserve_line"
+      ]
+    },
+    {
+      "label": "reserve-fresh-probe-ignores-line",
+      "why": "A D1 live probe reading 92% is judged as a normal reading without the reserve line",
+      "file": "src/model_accounts/pool.py",
+      "old": "            d = RV.apply(str(choice.account), d)",
+      "new": "            d = dict(d)",
+      "tests": [
+        "tests/test_reserve.py"
+      ],
+      "expect_red": [
+        "test_fresh_probe_reports_reserved_as_blocked"
+      ]
+    },
+    {
+      "label": "reserve-balance-ignores-line",
+      "why": "dev-harness legacy APIs (pick-account / switch / status) go through balance.probe_account and ignore the reserve line",
+      "file": "src/model_accounts/balance.py",
+      "old": "        return _RV.apply(_cid(account), _probe_quota(",
+      "new": "        return (lambda _a, _d: _d)(_cid(account), _probe_quota(",
+      "tests": [
+        "tests/test_reserve.py"
+      ],
+      "expect_red": [
+        "test_balance_probe_account_applies_the_reserve_for_dev_harness_callers"
+      ]
+    },
+    {
+      "label": "reserve-board-ignores-line",
+      "why": "HA / the dashboard cannot tell 'reserve line reached' from 'exhausted'",
+      "file": "src/model_accounts/quotaboard.py",
+      "old": "        acct(a)[\"windows\"][w] = _RV.board_cell(a, w, select(",
+      "new": "        acct(a)[\"windows\"][w] = (lambda _a, _w, c: c)(a, w, select(",
+      "tests": [
+        "tests/test_reserve.py"
+      ],
+      "expect_red": [
+        "test_board_cells_say_reserved_for_ha_and_unreserved_accounts_are_untouched"
+      ]
+    },
+    {
+      "label": "plans-scale-ignores-window",
+      "why": "Ultra's 5h multiplier is not published: not distinguishing windows applies the 7d 10x factor to 5h",
+      "file": "src/model_accounts/plans.py",
+      "old": "    v = scales[base] if window and base in scales else meta.get(\"scale\")\n",
+      "new": "    v = meta.get(\"scale\")\n",
+      "tests": [
+        "tests/test_plans.py"
+      ],
+      "expect_red": [
+        "test_claude_accounts_follow_owner_and_ultra_5h_has_no_published_scale"
+      ]
+    },
+    {
+      "label": "plans-scale-ignores-window-in-estimate",
+      "why": "Same, estimation side: 5h samples from an Ultra account converted to a Max account with the invented 10x",
+      "file": "src/model_accounts/plans.py",
+      "old": "    v = scales[base] if window and base in scales else meta.get(\"scale\")\n",
+      "new": "    v = meta.get(\"scale\")\n",
+      "tests": [
+        "tests/test_taskcost.py"
+      ],
+      "expect_red": [
+        "test_ultra_converts_week_by_its_week_scale_and_leaves_5h_unscaled_as_assumed"
+      ]
+    },
+    {
+      "label": "pick-calib-gate-bad-stdin-passes",
+      "why": "#8: hook stdin is not JSON -> passing = allowing an estimate without knowing whether anything was read",
+      "file": "src/model_accounts/calibgate.py",
+      "old": "        err.write(\"[calib-gate] hook stdin is not JSON: undecidable, blocked\\n\")\n        return 2\n",
+      "new": "        err.write(\"[calib-gate] hook stdin is not JSON: undecidable, blocked\\n\")\n        return 0\n",
+      "tests": [
+        "tests/test_taskcalib.py"
+      ],
+      "expect_red": [
+        "test_gate_blocks_when_the_hook_input_is_not_json_or_judging_raises"
+      ]
+    },
+    {
+      "label": "pick-calib-gate-raise-passes",
+      "why": "#8: the check raised -> passes",
+      "file": "src/model_accounts/calibgate.py",
+      "old": "        err.write(\"[calib-gate] error while deciding (%s): undecidable, blocked\\n\" % type(e).__name__)\n        return 2\n",
+      "new": "        err.write(\"[calib-gate] error while deciding (%s): undecidable, blocked\\n\" % type(e).__name__)\n        return 0\n",
+      "tests": [
+        "tests/test_taskcalib.py"
+      ],
+      "expect_red": [
+        "test_gate_blocks_when_the_hook_input_is_not_json_or_judging_raises"
+      ]
+    },
+    {
+      "label": "pick-calib-gate-conditional-cat-counts",
+      "why": "#1: `false && cat <md>` counts as read without reading anything",
+      "file": "src/model_accounts/calibgate.py",
+      "old": "        if cut or cond or i >= len(seg)",
+      "new": "        if cut or i >= len(seg)",
+      "tests": [
+        "tests/test_taskcalib.py"
+      ],
+      "expect_red": [
+        "test_gate_needs_a_read_after_the_summary_was_rewritten_and_an_unconditional_cat"
+      ]
+    },
+    {
+      "label": "pick-calib-gate-old-read-counts",
+      "why": "#2: a same-day rerun overwrote the md; the morning read counts for the new version",
+      "file": "src/model_accounts/calibgate.py",
+      "old": "        if not_before is not None and (at is None or at < not_before - READ_SKEW_S):\n",
+      "new": "        if False:\n",
+      "tests": [
+        "tests/test_taskcalib.py"
+      ],
+      "expect_red": [
+        "test_gate_needs_a_read_after_the_summary_was_rewritten_and_an_unconditional_cat"
+      ]
+    },
+    {
+      "label": "pick-calib-stale-still-applied",
+      "why": "#5: calibrate stopped for weeks and old factors are still applied",
+      "file": "src/model_accounts/taskcalib.py",
+      "old": "    if now - ga > MAX_AGE_S:\n",
+      "new": "    if False:\n",
+      "tests": [
+        "tests/test_taskcalib.py"
+      ],
+      "expect_red": [
+        "test_stale_calibration_is_not_applied_and_the_gate_says_so"
+      ]
+    },
+    {
+      "label": "pick-calib-malformed-state-publishes",
+      "why": "#4: in-flight state whose samples is not a list is normalized to empty and published; empty factors overwrite the previous ones",
+      "file": "src/model_accounts/pickcli.py",
+      "old": "        if st.get(\"malformed\"):\n",
+      "new": "        if False:\n",
+      "tests": [
+        "tests/test_taskcalib.py"
+      ],
+      "expect_red": [
+        "test_cli_calibrate_refuses_a_malformed_state_or_no_source_at_all"
+      ]
+    },
+    {
+      "label": "pick-calib-no-source-publishes",
+      "why": "#4: publishes even with no sample source at all",
+      "file": "src/model_accounts/pickcli.py",
+      "old": "        if p is None and not args.from_ledger and not os.path.isfile(TC.state_path()):\n",
+      "new": "        if False:\n",
+      "tests": [
+        "tests/test_taskcalib.py"
+      ],
+      "expect_red": [
+        "test_cli_calibrate_refuses_a_malformed_state_or_no_source_at_all"
+      ]
+    },
+    {
+      "label": "pick-calib-actual-cost-in-token-estimate",
+      "why": "#3: real money spent on paid segments enters the token estimate as API-equivalent dollars",
+      "file": "src/model_accounts/taskcost.py",
+      "old": "    if s.get(\"usd_kind\") == \"actual\":\n",
+      "new": "    if False:\n",
+      "tests": [
+        "tests/test_taskcost.py"
+      ],
+      "expect_red": [
+        "test_actual_cost_never_feeds_the_token_estimate"
+      ]
+    },
+    {
+      "label": "pick-calib-pair-sums-raw-across-plans",
+      "why": "#6: raw percentage points of resumed segments across plans are summed directly in calibration pairs",
+      "file": "src/model_accounts/taskcalib.py",
+      "old": "    us = TC.units(samples, head_plan=True, attempts=True)",
+      "new": "    us = TC.units(samples, attempts=True)",
+      "tests": [
+        "tests/test_taskcalib.py"
+      ],
+      "expect_red": [
+        "test_resumed_segments_on_another_plan_are_converted_to_the_head_accounts_plan"
+      ]
+    },
+    {
+      "label": "apileg-enter-dms-instead-of-digest",
+      "why": "Entering the API leg sends a DM directly (instead of recording to the digest first)",
+      "file": "src/model_accounts/apileg.py",
+      "old": "    if _record_enter_digest(text, digest=digest):\n        return\n",
+      "new": "",
+      "tests": [
+        "tests/test_claude_api_leg.py"
+      ],
+      "expect_red": [
+        "test_both_subscriptions_exhausted_switches_to_the_api_key_without_moving_the_session"
+      ]
+    },
+    {
+      "label": "apileg-enter-digest-wrong-tier",
+      "why": "Entering the API leg records the digest under the wrong tier (not the 'auto-switched' tier)",
+      "file": "src/model_accounts/apileg.py",
+      "old": "ENTER_DIGEST_EVENT = \"account_switched\"",
+      "new": "ENTER_DIGEST_EVENT = \"fault_recovered\"",
+      "tests": [
+        "tests/test_claude_api_leg.py"
+      ],
+      "expect_red": [
+        "test_entering_the_api_leg_is_one_digest_line_per_exhaustion_period_not_a_dm"
+      ]
+    },
+    {
+      "label": "apileg-enter-dm-fallback-swallows-claim",
+      "why": "When the digest cannot be recorded and the DM also fails, the claim is not released (permanent silence)",
+      "file": "src/model_accounts/apileg.py",
+      "old": "        update(lambda s: (unclaim_dm(s, \"enter_dm\", episode_id), unclaim_dm(s, \"enter\", episode_id)), path=path)",
+      "new": "        _ = episode_id  # claim not released",
+      "tests": [
+        "tests/test_claude_api_leg.py"
+      ],
+      "expect_red": [
+        "test_entering_falls_back_to_one_dm_when_the_digest_fails"
+      ]
+    },
+    {
+      "label": "apileg-exit-dm-when-enter-only-digested",
+      "why": "'Enter' was only recorded in the digest; if the 'exit' digest fails it also falls back to a DM",
+      "file": "src/model_accounts/apileg.py",
+      "old": "    if dm.get(\"enter_dm_episode\") != episode_id or dm.get(\"exit_episode\") == episode_id:",
+      "new": "    if dm.get(\"enter_episode\") != episode_id or dm.get(\"exit_episode\") == episode_id:",
+      "tests": [
+        "tests/test_claude_api_leg.py"
+      ],
+      "expect_red": [
+        "test_switching_back_falls_back_to_a_dm_only_when_the_digest_fails_and_enter_was_dmed"
+      ]
+    },
+    {
+      "label": "balance-fallback-skips-reserved",
+      "why": "dev-review v0.6.1 #3: the legacy balancer fallback picks from everyone, so an account at the line wins",
+      "file": "src/model_accounts/balance.py",
+      "old": "    pool = usable if usable else [p for p in enriched if not _past_line(p)]",
+      "new": "    pool = usable if usable else enriched",
+      "tests": [
+        "tests/test_reserve.py"
+      ],
+      "expect_red": [
+        "test_legacy_balancer_never_falls_back_to_a_reserved_account"
+      ]
+    },
+    {
+      "label": "balance-single-login-probes-reserved",
+      "why": "dev-review v0.6.1 #4: with only one logged-in account that has a line, it is handed out without probing",
+      "file": "src/model_accounts/balance.py",
+      "old": "    if len(viable) == 1 and not (honor_reserve and _RV.lines(_cid(viable[0]))):",
+      "new": "    if len(viable) == 1:",
+      "tests": [
+        "tests/test_reserve.py"
+      ],
+      "expect_red": [
+        "test_legacy_balancer_never_falls_back_to_a_reserved_account"
+      ]
+    },
+    {
+      "label": "balance-headroom-counts-line",
+      "why": "dev-review v0.6.1 #15: headroom not computed against the line",
+      "file": "src/model_accounts/balance.py",
+      "old": "    vals = [_line(account, w) - p for",
+      "new": "    vals = [_line(None, w) - p for",
+      "tests": [
+        "tests/test_reserve.py"
+      ],
+      "expect_red": [
+        "test_headroom_counts_against_the_reserve_line"
+      ]
+    },
+    {
+      "label": "balance-cli-rc75",
+      "why": "dev-review v0.6.1 #3: when only accounts at the line remain, the CLI prints the first in order",
+      "file": "src/model_accounts/balance.py",
+      "old": "    if v.get(\"reserved_all\"):\n",
+      "new": "    if v.get(\"reserved_all\") and False:\n",
+      "tests": [
+        "tests/test_reserve.py"
+      ],
+      "expect_red": [
+        "test_legacy_balancer_cli_exits_75_instead_of_naming_a_reserved_account"
+      ]
+    },
+    {
+      "label": "balance-cli-owner-session",
+      "why": "dev-review v0.6.1 #3: --owner-session has no effect",
+      "file": "src/model_accounts/balance.py",
+      "old": "                honor_reserve=not a.owner_session)",
+      "new": "                honor_reserve=True)",
+      "tests": [
+        "tests/test_reserve.py"
+      ],
+      "expect_red": [
+        "test_legacy_balancer_cli_exits_75_instead_of_naming_a_reserved_account"
+      ]
+    },
+    {
+      "label": "reserve-unread-is-unknown",
+      "why": "dev-review v0.6.1 #22: a window with a line whose usage is unreadable is treated as below the line",
+      "file": "src/model_accounts/reserve.py",
+      "old": "        if miss:\n",
+      "new": "        if miss and False:\n",
+      "tests": [
+        "tests/test_reserve.py"
+      ],
+      "expect_red": [
+        "test_unreadable_line_window_is_probe_unknown_not_below_the_line"
+      ]
+    },
+    {
+      "label": "reserve-board-full-is-exhausted",
+      "why": "dev-review v0.6.1 #23: a fully used cell is labeled 'reserve line reached'",
+      "file": "src/model_accounts/reserve.py",
+      "old": "ln <= used < 100)",
+      "new": "used >= ln)",
+      "tests": [
+        "tests/test_reserve.py"
+      ],
+      "expect_red": [
+        "test_board_cell_at_100_is_exhausted_not_reserved"
+      ]
+    },
+    {
+      "label": "pool-fit-model-week-axis",
+      "why": "dev-review v0.6.1 #21: the fit check only looks at the all-models weekly axis",
+      "file": "src/model_accounts/pool.py",
+      "old": "        if not m or (fam and fam in m):",
+      "new": "        if not m:",
+      "tests": [
+        "tests/test_reserve.py"
+      ],
+      "expect_red": [
+        "test_fit_counts_the_task_models_own_weekly_axis"
+      ]
+    },
+    {
+      "label": "taskcost-attempts-split-at-ok",
+      "why": "dev-review v0.6.1 #5: several attempts of the same task are merged into one job",
+      "file": "src/model_accounts/taskcost.py",
+      "old": "            attempt[tid] = n + 1",
+      "new": "            attempt[tid] = n  # no split",
+      "tests": [
+        "tests/test_taskcalib.py"
+      ],
+      "expect_red": [
+        "test_attempts_are_split_at_ok_across_meters_before_grouping"
+      ]
+    },
+    {
+      "label": "taskcost-unmirrored-waits-for-report",
+      "why": "dev-review v0.6.1 #6: keys whose spend the mirror cannot see are released at mirror sync time",
+      "file": "src/model_accounts/taskcost.py",
+      "old": "    since = _num(synced_at) if account in SPEND_IN_MIRROR else _num(reported_at)",
+      "new": "    since = _num(synced_at)  # all mirrored",
+      "tests": [
+        "tests/test_pick_for.py::test_settled_spend_on_a_key_the_mirror_cannot_see_waits_for_the_next_balance_report"
+      ],
+      "expect_red": [
+        "test_settled_spend_on_a_key_the_mirror_cannot_see_waits_for_the_next_balance_report"
+      ]
+    },
+    {
+      "label": "taskcost-malformed-not-sticky",
+      "why": "dev-review v0.6.1 #24: a written-back corrupt marker counts as corrupt forever",
+      "file": "src/model_accounts/taskcost.py",
+      "old": "    d.pop(\"malformed\", None)      # judge only by",
+      "new": "    d.get(\"malformed\", None)      # judge only by",
+      "tests": [
+        "tests/test_taskcost.py"
+      ],
+      "expect_red": [
+        "test_malformed_marker_is_never_persisted_and_the_original_is_kept"
+      ]
+    },
+    {
+      "label": "apileg-migrate-old-dm-state",
+      "why": "dev-review v0.6.1 #14: 'enter' DMs sent before the upgrade are not recognized",
+      "file": "src/model_accounts/apileg.py",
+      "old": "    _migrate_dm(dm)\n",
+      "new": "    pass  # no migrate\n",
+      "tests": [
+        "tests/test_claude_api_leg.py"
+      ],
+      "expect_red": [
+        "test_pre_upgrade_enter_dm_state_still_counts_as_a_dm"
+      ]
+    },
+    {
+      "label": "apileg-state-write-fail-unclaims",
+      "why": "dev-review v0.6.1 #13: an unwritable state file is swallowed into permanent silence",
+      "file": "src/model_accounts/apileg.py",
+      "old": "        dm_now = None       # state not writable",
+      "new": "        dm_now = False       # state not writable",
+      "tests": [
+        "tests/test_claude_api_leg.py"
+      ],
+      "expect_red": [
+        "test_state_write_failure_during_the_dm_fallback_releases_the_claim"
+      ]
+    },
+    {
+      "label": "calibgate-single-index-read",
+      "why": "dev-review v0.6.1 #17: the index is read a second time when checking freshness",
+      "file": "src/model_accounts/calibgate.py",
+      "old": "    old = CAL.stale_reason(index, now=time.time())",
+      "new": "    old = CAL.stale_reason(CAL.read_index(calib_dir), now=time.time())",
+      "tests": [
+        "tests/test_taskcalib.py"
+      ],
+      "expect_red": [
+        "test_gate_judges_freshness_on_the_same_index_it_found_the_summary_through"
+      ]
+    },
+    {
+      "label": "balance-fallback-past-line-ignores-harder-verdict",
+      "why": "dev-review v0.6.1 round 2 #2/#3: an account at the line that also hit another limit enters the fallback",
+      "file": "src/model_accounts/balance.py",
+      "old": "        return _RV.is_reserved(p) or _RV.hit(cid, p) is not None or bool(_RV.unread(cid, p))",
+      "new": "        return _RV.is_reserved(p) or bool(_RV.unread(cid, p))",
+      "tests": [
+        "tests/test_reserve.py"
+      ],
+      "expect_red": [
+        "test_legacy_balancer_fallback_skips_an_at_line_account_that_also_carries_a_harder_verdict"
+      ]
+    },
+    {
+      "label": "balance-unknown-tier-ignores-line",
+      "why": "dev-review v0.6.1 round 2 #8: an account whose line window is unreadable is handed out by tier 2",
+      "file": "src/model_accounts/balance.py",
+      "old": "p.get(\"quota_unknown\") and not _past_line(p)]",
+      "new": "p.get(\"quota_unknown\")]",
+      "tests": [
+        "tests/test_reserve.py"
+      ],
+      "expect_red": [
+        "test_legacy_balancer_fallback_skips_an_at_line_account_that_also_carries_a_harder_verdict"
+      ]
+    },
+    {
+      "label": "taskcost-claude-api-not-in-mirror",
+      "why": "dev-review v0.6.1 round 2 #7: pick_for's API-leg spend never reaches the mirror, yet is released by mirror sync",
+      "file": "src/model_accounts/taskcost.py",
+      "old": "SPEND_IN_MIRROR: frozenset = frozenset()",
+      "new": "SPEND_IN_MIRROR: frozenset = frozenset({\"claude-api:claude\"})",
+      "tests": [
+        "tests/test_pick_for.py::test_settled_spend_on_a_key_the_mirror_cannot_see_waits_for_the_next_balance_report"
+      ],
+      "expect_red": [
+        "test_settled_spend_on_a_key_the_mirror_cannot_see_waits_for_the_next_balance_report"
+      ]
+    },
+    {
+      "label": "taskcost-malformed-moved-not-copied",
+      "why": "dev-review v0.6.1 round 2 #15/#33: the corrupt ledger is moved away first; if the write-back fails the live copy is gone",
+      "file": "src/model_accounts/taskcost.py",
+      "old": "                shutil.copy2(p, \"%s.malformed-%d\" % (p, int(time.time())))",
+      "new": "                os.replace(p, \"%s.malformed-%d\" % (p, int(time.time())))",
+      "tests": [
+        "tests/test_taskcost.py"
+      ],
+      "expect_red": [
+        "test_malformed_state_keeps_its_live_file_when_the_rewrite_fails"
+      ]
+    },
+    {
+      "label": "pick-agy-choice-ignores-conv-registry",
+      "why": "The agy cell ignores the conversation registry = an agy session is rejected as 'a claude session cannot continue on agy' and the pod can only move to the other side's account",
+      "file": "src/model_accounts/claudepool.py",
+      "old": "plan = AG.translate(list(argv), conv_of=lambda k: AG.conv_lookup(k, path=sp), has_agent=AG.plugin_has_agent)",
+      "new": "plan = AG.translate(list(argv), conv_of=lambda _k: \"\", has_agent=AG.plugin_has_agent)",
+      "tests": [
+        "tests/test_claude_pool.py::test_agy_session_resumes_only_on_the_agy_tier",
+        "tests/test_pick_for.py::test_agy_session_on_pod_resumes_on_agy_opus_and_waits_with_a_time_not_paid"
+      ]
+    },
+    {
+      "label": "pick-agy-session-offered-claude-tiers",
+      "why": "An agy session handed to a subscription account = No conversation found; handed to a paid key = cannot be moved, the whole chain is stuck",
+      "file": "src/model_accounts/claudepool.py",
+      "old": "    agy_sess = sess[\"engine\"] == SESSION_AGY\n",
+      "new": "    agy_sess = False\n",
+      "tests": [
+        "tests/test_claude_pool.py::test_agy_session_resumes_only_on_the_agy_tier",
+        "tests/test_pick_for.py::test_agy_session_on_pod_resumes_on_agy_opus_and_waits_with_a_time_not_paid"
+      ]
+    },
+    {
+      "label": "legs-agy-exhausted-blocks-every-group",
+      "why": "The Gemini group hitting its limit blocks agy-hosted Opus (the two groups' quotas are independent)",
+      "file": "src/model_accounts/agyleg.py",
+      "old": "        us.append(_ex_until(gs.get(group), now))",
+      "new": "        us.extend(_ex_until(v, now) for v in gs.values())",
+      "tests": [
+        "tests/test_claude_pool.py::test_gemini_group_exhausted_does_not_block_agy_hosted_opus",
+        "tests/test_pick_for.py::test_agy_session_on_pod_resumes_on_agy_opus_and_waits_with_a_time_not_paid"
+      ]
+    },
+    {
+      "label": "legs-agy-ok-clears-other-groups",
+      "why": "One group succeeding says nothing about another group's quota: clearing = immediately hits it again",
+      "file": "src/model_accounts/agyleg.py",
+      "old": "            for g in ([group] if group else list(gs)):",
+      "new": "            for g in list(gs):",
+      "tests": [
+        "tests/test_claude_pool.py::test_gemini_group_exhausted_does_not_block_agy_hosted_opus"
+      ]
+    },
+    {
+      "label": "legs-agyshim-marks-whole-leg",
+      "why": "The shim marks a Gemini limit as the whole leg exhausted = the 2026-12-08 incident on one host",
+      "file": "src/model_accounts/agyshim.py",
+      "old": "L.mark_exhausted(why, env=env, path=path, group=L.quota_group(model))",
+      "new": "L.mark_exhausted(why, env=env, path=path)",
+      "tests": [
+        "tests/test_claude_agy_leg.py::test_shim_falls_back_to_claude_when_agy_quota_is_exhausted"
+      ]
+    },
+    {
+      "label": "pick-claude-session-moves-off-its-account",
+      "why": "If the original account is usable, resume there: picking another by headroom = a pointless transcript move, and if the move fails it is stuck",
+      "file": "src/model_accounts/claudepool.py",
+      "old": "    if avail and prefer and prefer in [a[\"account\"] for a in avail]:",
+      "new": "    if False:",
+      "tests": [
+        "tests/test_claude_pool.py::test_claude_session_stays_on_the_account_that_holds_its_transcript"
+      ]
+    },
+    {
+      "label": "ledger-agy-group-exhaustion-dropped",
+      "why": "Per-group exhaustion not recorded in the ledger = the ledger never sees the Gemini group hitting its limit",
+      "file": "src/model_accounts/ledgermirror.py",
+      "old": "    bg, ag = _sub(before, \"exhausted_groups\"), _sub(after, \"exhausted_groups\")",
+      "new": "    bg, ag = {}, {}",
+      "tests": [
+        "tests/test_ledger_mirror.py::test_agy_group_exhaustion_is_mirrored_with_family_scope"
+      ]
+    }
+  ]
+}

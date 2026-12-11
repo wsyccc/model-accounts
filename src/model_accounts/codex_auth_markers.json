@@ -1,0 +1,21 @@
+{
+  "_doc": "Codex failure-text word list for \"this account's credentials were rejected (401 / not logged in / refresh_token revoked)\" -- single source of truth. Matcher: src/model_accounts/codexquota.py::is_auth_text / classify_failure (the codex leg of the dev-harness unified model call modelcall uses it via codexauto.failure_kind; before v0.6.1 the headless three-account relay and the Node supervisor also read this file, now removed). Case-insensitive substring match, applied only to a **failed** turn / non-zero exit; the quota list (codex_quota_markers.json) is checked first, and a quota hit is never counted as auth. A hit = this account goes \"force refresh immediately -> re-authorize if refresh fails\" (docs/design/codex-auth-store.md §5.2). Measured verbatim output (codex-cli 0.163.0, 2026-10-19, macOS, managed profile + an access_token the server rejects): `codex exec --json` turn.failed = \"workspace routing discovery unauthorized (401)\"; stderr = \"unexpected status 401 Unauthorized: Could not parse your authentication token. Please try signing in again. ... auth error: 401, auth error code: unauthorized_unknown\"; the App Server's turn/completed carries the same message, but its codexErrorInfo is \"other\" (do not switch to codexErrorInfo as the criterion). Adding new text = edit only this file; locked by tests/test_codex_auth_rejected.py.",
+  "markers": [
+    "401 unauthorized",
+    "unauthorized",
+    "please try signing in again",
+    "not logged in",
+    "please log in",
+    "login required",
+    "token_expired",
+    "token has expired",
+    "refresh_token_reused",
+    "refresh_token_expired",
+    "refresh_token_invalidated",
+    "invalid_grant",
+    "your refresh token",
+    "authentication failed",
+    "could not authenticate",
+    "403 forbidden"
+  ]
+}

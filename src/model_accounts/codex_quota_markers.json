@@ -1,0 +1,19 @@
+{
+  "_doc": "Codex failure-text word list for \"this account is out of quota / rate limited\" -- single source of truth. Matcher: src/model_accounts/codexquota.py::is_quota_text (the dev-harness modelcall codex leg, the reviewer's codex re-review and the doctor assistant's codex leg all go through it; before v0.6.1 the Node supervisor codexauto_supervisor.mjs also read this file, now removed). Case-insensitive substring match, applied only to a **failed** turn / non-zero exit. Rule: only this list counts (since 2026-10-26 Python no longer also ORs in the regex leg of accounts.ratelimit.should_failover -- the Node supervisor of the time lacked that leg, so the same text got opposite verdicts on the two sides; the shapes codex actually prints, too many requests / rate_limit / ratelimit, were moved in here). Adding new text = edit only this file; locked by tests/test_codex_quota_markers.py and tests/test_codex_auth_rejected.py::test_quota_is_judged_before_auth_on_the_hand_written_corpus.",
+  "markers": [
+    "usageLimitExceeded",
+    "usage limit",
+    "rate limit",
+    "quota exceeded",
+    "insufficient_quota",
+    "insufficient quota",
+    "usage_not_included",
+    "plan limit",
+    "credit balance",
+    "credits exhausted",
+    "out of credits",
+    "too many requests",
+    "rate_limit",
+    "ratelimit"
+  ]
+}

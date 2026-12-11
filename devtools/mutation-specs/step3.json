@@ -1,0 +1,550 @@
+{
+  "mutations": [
+    {
+      "label": "codexpool-paid-home-is-the-account-home",
+      "why": "Design V6: a paid-tier key must not go into codex_a's account dir (it would overwrite the subscription login)",
+      "file": "src/model_accounts/codexpool.py",
+      "old": "    home = api_home()\n    env = {\"CODEX_HOME\": home, \"OPENAI_API_KEY\": \"\"}",
+      "new": "    home = os.path.join(os.path.dirname(api_home()), \".codex_a\")\n    env = {\"CODEX_HOME\": home, \"OPENAI_API_KEY\": \"\"}",
+      "tests": [
+        "tests/test_codex_pool.py"
+      ],
+      "expect_red": [
+        "test_paid_tier_uses_a_dedicated_home_and_keeps_the_key_out_of_public"
+      ]
+    },
+    {
+      "label": "codexpool-report-fixed-cooldown",
+      "why": "Hitting the quota must cool down until the server-provided reset time, not a fixed 6 hours",
+      "file": "src/model_accounts/codexpool.py",
+      "old": "until = CQ.cooldown_until(rows.get(name), now=now, default_s=_cooldown_s())",
+      "new": "until = now + _cooldown_s() + 0",
+      "tests": [
+        "tests/test_codex_pool.py"
+      ],
+      "expect_red": [
+        "test_report_limited_cools_down_to_the_server_reset"
+      ]
+    },
+    {
+      "label": "codexpool-paid-without-permission",
+      "why": "When paid use is not allowed, keys must not be used (except gifted credit about to expire)",
+      "file": "src/model_accounts/codexpool.py",
+      "old": "    if choice is None and keys_ok and allow_paid and API_ACCOUNT not in avoid_set and TIER_PAID in want:",
+      "new": "    if choice is None and keys_ok and API_ACCOUNT not in avoid_set and TIER_PAID in want:",
+      "tests": [
+        "tests/test_codex_pool.py"
+      ],
+      "expect_red": [
+        "test_wait_carries_the_earliest_time_and_every_reason"
+      ]
+    },
+    {
+      "label": "credit-early-window-widened",
+      "why": "Decision #6: monthly gifted credit is used early only when less than 7 days from expiry",
+      "file": "src/model_accounts/credit.py",
+      "old": "EARLY_DAYS_SHORT = 7",
+      "new": "EARLY_DAYS_SHORT = 9",
+      "tests": [
+        "tests/test_credit.py"
+      ],
+      "expect_red": [
+        "test_six_days_left_and_would_be_left_over_is_promoted_eight_days_is_not"
+      ]
+    },
+    {
+      "label": "credit-ignores-the-margin",
+      "why": "Stop at the safety margin (going over means spending real money)",
+      "file": "src/model_accounts/credit.py",
+      "old": "    if est <= mg:",
+      "new": "    if est < 0:",
+      "tests": [
+        "tests/test_credit.py"
+      ],
+      "expect_red": [
+        "test_stops_at_the_safety_margin"
+      ]
+    },
+    {
+      "label": "credit-stale-balance-trusted",
+      "why": "Balance not refreshed for 7 days = estimate unreliable, do not use early",
+      "file": "src/model_accounts/credit.py",
+      "old": "    stale = rep is None or now - rep > STALE_DAYS * DAY",
+      "new": "    stale = rep is None",
+      "tests": [
+        "tests/test_credit.py"
+      ],
+      "expect_red": [
+        "test_stale_balance_is_not_promoted_and_reminds_only_when_in_use"
+      ]
+    },
+    {
+      "label": "credit-promotes-even-if-used-up",
+      "why": "A lot that normal usage will use up before expiry is not promoted",
+      "file": "src/model_accounts/credit.py",
+      "old": "    if projected is None or projected <= mg:",
+      "new": "    if projected is None:",
+      "tests": [
+        "tests/test_credit.py::test_would_be_used_up_anyway_is_not_promoted"
+      ],
+      "expect_red": [
+        "test_would_be_used_up_anyway_is_not_promoted"
+      ]
+    },
+    {
+      "label": "windowgate-probes-closed-windows",
+      "why": "Decision U-b: do not probe when the window is closed and nobody is using it (a probe opens the window)",
+      "file": "src/model_accounts/windowgate.py",
+      "old": "            if any(e > last_reset for e in ev):",
+      "new": "            if True:",
+      "tests": [
+        "tests/test_quota_board.py"
+      ],
+      "expect_red": [
+        "test_closed_window_needs_usage_after_the_reset"
+      ]
+    },
+    {
+      "label": "windowgate-no-rejected-slowdown",
+      "why": "After hitting the limit, once every 15 minutes",
+      "file": "src/model_accounts/windowgate.py",
+      "old": "        interval = PROBE_REJECTED_S\n",
+      "new": "        interval = PROBE_PERIOD_S\n",
+      "tests": [
+        "tests/test_quota_board.py"
+      ],
+      "expect_red": [
+        "test_rejected_slows_down_to_the_rejected_period"
+      ]
+    },
+    {
+      "label": "quotaboard-keeps-previous-window",
+      "why": "Old readings from a previous window must be dropped first, otherwise the latest one may belong to the previous window",
+      "file": "src/model_accounts/quotaboard.py",
+      "old": "        rows = [r for r in rows if _f(r.get(\"resets_at\")) is None or _f(r.get(\"resets_at\")) >= cut]",
+      "new": "        rows = list(rows)",
+      "tests": [
+        "tests/test_quota_board.py"
+      ],
+      "expect_red": [
+        "test_newest_wins_after_dropping_the_previous_window"
+      ]
+    },
+    {
+      "label": "quotaboard-shows-old-pct-after-reset",
+      "why": "Clear the percentage after the reset time; never show the old value",
+      "file": "src/model_accounts/quotaboard.py",
+      "old": "    if ra is not None and ra <= now and pct is not None:",
+      "new": "    if False:",
+      "tests": [
+        "tests/test_quota_board.py"
+      ],
+      "expect_red": [
+        "test_past_reset_clears_the_percentage_and_keeps_it_as_before_reset"
+      ]
+    },
+    {
+      "label": "voucher-no-gap-bound",
+      "why": "At least 5 hours between two redemptions on the same account (bounded, Rule 7)",
+      "file": "src/model_accounts/voucher.py",
+      "old": "    if mine and now - mine[-1] < MIN_GAP_S:",
+      "new": "    if False:",
+      "tests": [
+        "tests/test_voucher.py"
+      ],
+      "expect_red": [
+        "test_bounds_stop_and_say_why"
+      ]
+    },
+    {
+      "label": "voucher-random-idempotency",
+      "why": "Redemption needs a fixed idempotencyKey (two machines / retries redeem only once)",
+      "file": "src/model_accounts/voucher.py",
+      "old": "    params = {\"creditId\": credit_id, \"idempotencyKey\": IDEMPOTENCY_PREFIX + credit_id}",
+      "new": "    params = {\"creditId\": credit_id, \"idempotencyKey\": __import__(\"secrets\").token_hex(8)}",
+      "tests": [
+        "tests/test_voucher.py"
+      ],
+      "expect_red": [
+        "test_consume_sends_the_fixed_idempotency_key"
+      ]
+    },
+    {
+      "label": "voucher-trusts-outcome-only",
+      "why": "Verify after redeeming: voucher still there / usage not reduced = not redeemed",
+      "file": "src/model_accounts/voucher.py",
+      "old": "    if still:\n        return {\"ok\": False, \"why\": \"the voucher is still available\", \"after\": after}\n",
+      "new": "",
+      "tests": [
+        "tests/test_voucher.py"
+      ],
+      "expect_red": [
+        "test_verified_needs_the_voucher_gone_and_usage_down"
+      ]
+    },
+    {
+      "label": "collect-redeems-without-claim",
+      "why": "No claim, no redemption (someone else is redeeming)",
+      "file": "src/model_accounts/collect.py",
+      "old": "        if not mine and not resume:\n            entry[\"skipped\"] = \"someone else is already redeeming this voucher (or it already has a result)\"\n            continue\n",
+      "new": "",
+      "tests": [
+        "tests/test_collect.py::test_voucher_redeem_claims_consumes_verifies_and_notifies"
+      ],
+      "expect_red": [
+        "test_voucher_redeem_claims_consumes_verifies_and_notifies"
+      ]
+    },
+    {
+      "label": "collect-keeps-gemini-key",
+      "why": "Strip GEMINI_API_KEY before running agy /usage (with it, /usage exits 2)",
+      "file": "src/model_accounts/collect.py",
+      "old": "    env = {k: v for k, v in os.environ.items() if k != \"GEMINI_API_KEY\"}\n    u = deps.agy_run(",
+      "new": "    env = dict(os.environ)\n    u = deps.agy_run(",
+      "tests": [
+        "tests/test_collect.py"
+      ],
+      "expect_red": [
+        "test_tick_writes_everything_and_flushes"
+      ]
+    },
+    {
+      "label": "collect-probes-blind-when-ledger-down",
+      "why": "Ledger unreadable = the window gate cannot decide = do not probe",
+      "file": "src/model_accounts/collect.py",
+      "old": "    if raw is None:\n        return [], False,",
+      "new": "    if raw is None:\n        raw = {}\n    if False:\n        return [], False,",
+      "tests": [
+        "tests/test_collect.py"
+      ],
+      "expect_red": [
+        "test_ledger_unreachable_reads_but_does_not_act"
+      ]
+    },
+    {
+      "label": "statusline-identifies-by-login-first",
+      "why": "Sessions with a setup-token are identified by the token (they spend that token's quota)",
+      "file": "src/model_accounts/statusline.py",
+      "old": "    tok = str(env.get(\"CLAUDE_CODE_OAUTH_TOKEN\") or \"\")\n    if tok:",
+      "new": "    tok = str(env.get(\"CLAUDE_CODE_OAUTH_TOKEN\") or \"\")\n    if False:",
+      "tests": [
+        "tests/test_statusline.py"
+      ],
+      "expect_red": [
+        "test_identify_prefers_the_token_and_never_guesses"
+      ]
+    },
+    {
+      "label": "statusline-records-every-render",
+      "why": "The statusline is invoked on every render: without throttling it floods the queue",
+      "file": "src/model_accounts/statusline.py",
+      "old": "    return sig != state.get(\"sig\") or now - float(state.get(\"at\") or 0) >= KEEPALIVE_S",
+      "new": "    return bool(sig) or True",
+      "tests": [
+        "tests/test_statusline.py"
+      ],
+      "expect_red": [
+        "test_ship_records_c4_only_when_due"
+      ]
+    },
+    {
+      "label": "ledgerdb-sends-v2-to-v1",
+      "why": "While the database is still v1, batches containing credit / collector rows must be kept whole (42P01 would block forever)",
+      "file": "src/model_accounts/ledgerdb.py",
+      "old": "    held = [ln for r, ln in recs if L.KIND_MIN_VERSION.get(str(r.get(\"kind\")), 1) > ver]",
+      "new": "    held = []",
+      "tests": [
+        "tests/test_ledger_v2.py::test_flush_holds_v2_records_on_a_v1_ledger_but_not_v1_records"
+      ],
+      "expect_red": [
+        "test_flush_holds_v2_records_on_a_v1_ledger_but_not_v1_records"
+      ]
+    },
+    {
+      "label": "apikeys-accepts-half-a-key",
+      "why": "Key registration rejects a half-pasted key",
+      "file": "src/model_accounts/apikeys.py",
+      "old": "    if len(key) < MIN_KEY_LEN:",
+      "new": "    if False:",
+      "tests": [
+        "tests/test_api_keys.py::test_put_validates_and_forgets_the_cache"
+      ],
+      "expect_red": [
+        "test_put_validates_and_forgets_the_cache"
+      ]
+    },
+    {
+      "label": "agypool-looks-at-the-claude-group",
+      "why": "The agy login cell only looks at the Gemini group (the Claude group is agy's bundled Opus, owned by agyleg)",
+      "file": "src/model_accounts/agypool.py",
+      "old": "            if str(r.get(\"window\") or \"\").endswith(\"@\" + GROUP) and r.get(\"used_pct\") is not None",
+      "new": "            if r.get(\"used_pct\") is not None",
+      "tests": [
+        "tests/test_agy_pool.py"
+      ],
+      "expect_red": [
+        "test_login_first_unless_the_gemini_group_is_full"
+      ]
+    },
+    {
+      "label": "voucher-failure-does-not-block",
+      "why": "An account whose redemption failed must stay paused (until the owner releases it), never auto-redeem a second voucher",
+      "file": "src/model_accounts/voucher.py",
+      "old": "    failed = [float(h.get(\"at\") or 0) for h in mine_h if h.get(\"kind\") == \"failed\" and float(h.get(\"at\") or 0) > released]",
+      "new": "    failed = []",
+      "tests": [
+        "tests/test_voucher.py::test_bounds_count_claims_and_a_failure_blocks_the_account"
+      ],
+      "expect_red": [
+        "test_bounds_count_claims_and_a_failure_blocks_the_account"
+      ]
+    },
+    {
+      "label": "voucher-all-blocked-over-read-subset",
+      "why": "'All three accounts at the limit' computed only over successfully read accounts = unreadable counts as at the limit (fail-open)",
+      "file": "src/model_accounts/voucher.py",
+      "old": "    if waiting and names and all(accounts[n].get(\"parsed\") and _at_limit(accounts[n][\"parsed\"], now) for n in names):",
+      "new": "    if waiting and names and all(_at_limit(accounts[n][\"parsed\"], now) for n in names if accounts[n].get(\"parsed\")):",
+      "tests": [
+        "tests/test_voucher.py::test_all_blocked_needs_every_account_and_uses_the_binding_reset"
+      ],
+      "expect_red": [
+        "test_all_blocked_needs_every_account_and_uses_the_binding_reset"
+      ]
+    },
+    {
+      "label": "voucher-verifies-an-empty-read",
+      "why": "An empty read after redeeming (no voucher list) is also judged as redeemed",
+      "file": "src/model_accounts/voucher.py",
+      "old": "    if not isinstance(box, Mapping) or not isinstance(box.get(\"credits\"), list):",
+      "new": "    if False:",
+      "tests": [
+        "tests/test_voucher.py::test_verified_needs_a_real_post_read"
+      ],
+      "expect_red": [
+        "test_verified_needs_a_real_post_read"
+      ]
+    },
+    {
+      "label": "collect-never-resumes",
+      "why": "A claimed voucher with no recorded outcome is stuck forever",
+      "file": "src/model_accounts/collect.py",
+      "old": "            resume = \"\" if mine else _may_resume(cli, vid, now=now)",
+      "new": "            resume = \"\"",
+      "tests": [
+        "tests/test_collect.py::test_orphaned_claim_from_this_host_is_resumed_with_the_same_key"
+      ],
+      "expect_red": [
+        "test_orphaned_claim_from_this_host_is_resumed_with_the_same_key"
+      ]
+    },
+    {
+      "label": "collect-gate-feeds-itself",
+      "why": "The collector's own probe observations count as 'someone is using it'",
+      "file": "src/model_accounts/collect.py",
+      "old": "        if x.get(\"observed_at\") and not str(x.get(\"caller\") or \"\").startswith(\"collect.\"):",
+      "new": "        if x.get(\"observed_at\"):",
+      "tests": [
+        "tests/test_collect.py::test_gate_ignores_the_collectors_own_observations_and_http_errors_are_failures"
+      ],
+      "expect_red": [
+        "test_gate_ignores_the_collectors_own_observations_and_http_errors_are_failures"
+      ]
+    },
+    {
+      "label": "collect-credit-reminders-unsent",
+      "why": "Credit reminders are computed but never sent",
+      "file": "src/model_accounts/collect.py",
+      "old": "                    texts.append(r[\"text\"])",
+      "new": "                    pass",
+      "tests": [
+        "tests/test_collect.py::test_credit_reminders_are_sent_once_a_day"
+      ],
+      "expect_red": [
+        "test_credit_reminders_are_sent_once_a_day"
+      ]
+    },
+    {
+      "label": "apikeys-unreadable-means-unblocked",
+      "why": "An unreadable local key ledger is treated as never blocked (silently unblocks blocked keys)",
+      "file": "src/model_accounts/apikeys.py",
+      "old": "    if (state or {}).get(UNREADABLE):",
+      "new": "    if False:",
+      "tests": [
+        "tests/test_codex_pool.py::test_unreadable_key_state_blocks_the_key"
+      ],
+      "expect_red": [
+        "test_unreadable_key_state_blocks_the_key"
+      ]
+    },
+    {
+      "label": "codexpool-paid-ignores-credit",
+      "why": "The paid cell ignores credit's 'don't use this key for now'",
+      "file": "src/model_accounts/codexpool.py",
+      "old": "        why = _C.paid_gate(API_ACCOUNT, now=now, mirror=mirror, key_state=key_state)",
+      "new": "        why = \"\"",
+      "tests": [
+        "tests/test_codex_pool.py::test_paid_tier_respects_credit_usability"
+      ],
+      "expect_red": [
+        "test_paid_tier_respects_credit_usability"
+      ]
+    },
+    {
+      "label": "codexpool-avoid-strips-prefix",
+      "why": "Avoiding the paid cell also blocks the codex_a subscription account",
+      "file": "src/model_accounts/codexpool.py",
+      "old": "    avoid_set = set(avoid)",
+      "new": "    avoid_set = {a.split(\":\", 1)[-1] for a in avoid} | set(avoid)",
+      "tests": [
+        "tests/test_codex_pool.py::test_avoid_is_exact_and_wait_takes_each_accounts_real_ready_time"
+      ],
+      "expect_red": [
+        "test_avoid_is_exact_and_wait_takes_each_accounts_real_ready_time"
+      ]
+    },
+    {
+      "label": "codexpool-report-refetches-key",
+      "why": "A late failure is recorded against the key current 'now', blaming the new key",
+      "file": "src/model_accounts/codexpool.py",
+      "old": "    ksha = key_sha or K.sha8(key)",
+      "new": "    ksha = K.sha8(key or K.fetch(API_ACCOUNT, now=now, fetcher=key_fetch))",
+      "tests": [
+        "tests/test_codex_pool.py::test_report_uses_the_key_that_was_actually_used"
+      ],
+      "expect_red": [
+        "test_report_uses_the_key_that_was_actually_used"
+      ]
+    },
+    {
+      "label": "quotaboard-stale-by-readings",
+      "why": "Whether the primary source stopped is judged by C2 readings (the picker's real probes mask a dead collector)",
+      "file": "src/model_accounts/quotaboard.py",
+      "old": "        if collector_run_at is None or now - collector_run_at > run_limit:",
+      "new": "        if False:",
+      "tests": [
+        "tests/test_quota_board.py::test_primary_stale_and_no_new_data"
+      ],
+      "expect_red": [
+        "test_primary_stale_and_no_new_data"
+      ]
+    },
+    {
+      "label": "statusline-unwrap-after-ours-broken",
+      "why": "When we were installed first, --unwrap-gideon cannot remove the Gideon layer",
+      "file": "src/model_accounts/statusline.py",
+      "old": "            if unwrap_gideon:           # we were installed first (wrapping Gideon's push); once Gideon reads from the pool, remove the Gideon layer",
+      "new": "            if False:",
+      "tests": [
+        "tests/test_statusline.py::test_unwrap_gideon_after_ours_is_installed"
+      ],
+      "expect_red": [
+        "test_unwrap_gideon_after_ours_is_installed"
+      ]
+    },
+    {
+      "label": "poolcli-credit-set-trusts-flush-ok",
+      "why": "flush busy is also ok: credit set must not claim it reached the NAS based on that",
+      "file": "src/model_accounts/poolcli.py",
+      "old": "    left = _still_queued(uids)",
+      "new": "    left = 0 * len(uids)",
+      "tests": [
+        "tests/test_ledger_v2.py::test_credit_set_does_not_claim_success_while_another_flush_holds_the_lock"
+      ],
+      "expect_red": [
+        "test_credit_set_does_not_claim_success_while_another_flush_holds_the_lock"
+      ]
+    },
+    {
+      "label": "voucher-own-claim-blocks-resume",
+      "why": "A voucher's own claim does not count toward its attempts (otherwise resuming is blocked for 5 hours)",
+      "file": "src/model_accounts/voucher.py",
+      "old": "                  and not (voucher_id and h.get(\"voucher\") == voucher_id))",
+      "new": "                  )",
+      "tests": [
+        "tests/test_collect.py::test_resume_is_not_blocked_by_the_orphans_own_claim"
+      ],
+      "expect_red": [
+        "test_resume_is_not_blocked_by_the_orphans_own_claim"
+      ]
+    },
+    {
+      "label": "collect-failures-only-in-lookback",
+      "why": "'Redemption failed' read only within the 24-hour lookback -> auto-redeems again a day later",
+      "file": "src/model_accounts/collect.py",
+      "old": "        events += D.read_events(cli, names=[\"voucher.failed\", \"voucher.release\"], since=1.0)",
+      "new": "        events += D.read_events(cli, names=[\"voucher.failed\", \"voucher.release\"], since=now - EVENT_LOOKBACK_S)",
+      "tests": [
+        "tests/test_collect.py::test_a_failed_redemption_blocks_until_the_owner_releases"
+      ],
+      "expect_red": [
+        "test_a_failed_redemption_blocks_until_the_owner_releases"
+      ]
+    },
+    {
+      "label": "collect-history-ignores-claims",
+      "why": "The bound ignores claims in the ledger (only counts async successful redemptions)",
+      "file": "src/model_accounts/collect.py",
+      "old": "    kinds = {\"voucher.claim\": \"claim\", \"voucher.failed\": \"failed\", \"voucher.release\": \"release\"}",
+      "new": "    kinds = {\"voucher.failed\": \"failed\", \"voucher.release\": \"release\"}",
+      "tests": [
+        "tests/test_collect.py::test_a_claim_in_the_ledger_counts_toward_the_gap"
+      ],
+      "expect_red": [
+        "test_a_claim_in_the_ledger_counts_toward_the_gap"
+      ]
+    },
+    {
+      "label": "collect-notify-failure-silent",
+      "why": "A failed voucher DM must be loud (the collector run is not ok)",
+      "file": "src/model_accounts/collect.py",
+      "old": "    errs += [v[\"why\"] for v in vdetail if v.get(\"action\") == \"notify_failed\"]",
+      "new": "    errs += []",
+      "tests": [
+        "tests/test_collect.py::test_a_failed_notification_fails_the_collector"
+      ],
+      "expect_red": [
+        "test_a_failed_notification_fails_the_collector"
+      ]
+    },
+    {
+      "label": "windowgate-ancient-evidence",
+      "why": "'Someone used it' from a week ago must not open the gate",
+      "file": "src/model_accounts/windowgate.py",
+      "old": "    ev = sorted(float(e) for e in evidence_at if e is not None and now - float(e) <= EVIDENCE_MAX_AGE_S)",
+      "new": "    ev = sorted(float(e) for e in evidence_at if e is not None)",
+      "tests": [
+        "tests/test_quota_board.py::test_old_evidence_does_not_open_the_gate"
+      ],
+      "expect_red": [
+        "test_old_evidence_does_not_open_the_gate"
+      ]
+    },
+    {
+      "label": "apikeys-overwrites-unreadable-state",
+      "why": "An unreadable local ledger must not be overwritten by a new one containing a single account",
+      "file": "src/model_accounts/apikeys.py",
+      "old": "            raise StateUnreadable(\"%s -- not recorded; fix or delete that file, then record again (while unreadable every key is treated as blocked)\" % keys[UNREADABLE])",
+      "new": "            keys = {}",
+      "tests": [
+        "tests/test_api_keys.py::test_mark_and_clear_refuse_to_overwrite_an_unreadable_state"
+      ],
+      "expect_red": [
+        "test_mark_and_clear_refuse_to_overwrite_an_unreadable_state"
+      ]
+    },
+    {
+      "label": "quotaboard-family-wide-staleness",
+      "why": "One account erroring must not mark the whole provider 'primary source stopped'",
+      "file": "src/model_accounts/quotaboard.py",
+      "old": "        if _f(c.get(\"last_run_at\")) is not None:\n            runs.append(_f(c.get(\"last_run_at\")))",
+      "new": "        if _f(c.get(\"last_ok_at\")) is not None:\n            runs.append(_f(c.get(\"last_ok_at\")))",
+      "tests": [
+        "tests/test_quota_board.py::test_staleness_is_per_cell_and_uses_the_accounts_own_period"
+      ],
+      "expect_red": [
+        "test_staleness_is_per_cell_and_uses_the_accounts_own_period"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "quota_markers": [
+    "resource_exhausted",
+    "quota exceeded",
+    "rate limit exceeded",
+    "too many requests",
+    "usage limit reached",
+    "exhausted your capacity",
+    "daily quota",
+    "minute quota"
+  ],
+  "auth_markers": [
+    "unauthenticated",
+    "not logged in",
+    "invalid_grant",
+    "authentication required",
+    "login required",
+    "credentials expired",
+    "permission_denied"
+  ],
+  "tool_429_markers": [
+    "api.github.com",
+    "open.feishu.cn",
+    "open.larksuite.com",
+    "slack.com/api"
+  ]
+}

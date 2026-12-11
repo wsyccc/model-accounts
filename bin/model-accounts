@@ -1,0 +1,11 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""bin/model-accounts -- run this repo's CLI straight from a checkout (`model_accounts.cli`; usage `bin/model-accounts --help`). Only inserts `src/`, no other path."""
+import os
+import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "src"))
+
+from model_accounts.cli import main  # noqa: E402
+
+sys.exit(main(sys.argv[1:]))

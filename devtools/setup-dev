@@ -1,0 +1,138 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""devtools/setup-dev -- one-step dev environment setup (idempotent): create .venv, install requirements-dev.txt, point
+the git hook directory at githooks/, self-check.
+
+Usage:
+    devtools/setup-dev            fill in whatever is missing, then self-check (no network if deps are present)
+    devtools/setup-dev --check    self-check only, change nothing (rc 0 = ready; 1 = gaps, listed on stdout)
+What it does (all scoped to this repo):
+  1. `.venv` (python >= 3.12) missing / too old -> `python -m venv .venv`
+  2. pytest / xdist / pytest_timeout not importable in `.venv` -> `pip install -r requirements-dev.txt`
+  3. `git config core.hooksPath githooks` (repo-local config; pre-push / commit-msg / pre-commit take effect)
+  4. githooks/* plus devtools/hooks/run and devtools/mutate are executable
+Design doc: docs/design/dev-gates.md.
+"""
+import argparse
+import os
+import shutil
+import subprocess
+import sys
+
+REPO = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+VENV_PY = os.path.join(REPO, ".venv", "bin", "python")
+MIN_PY = (3, 12)
+MODULES = ("pytest", "xdist", "pytest_timeout")
+HOOKS_PATH = "githooks"
+EXECUTABLES = ("githooks/pre-push", "githooks/commit-msg", "githooks/pre-commit", "devtools/hooks/run",
+               "devtools/mutate", "devtools/setup-dev", "devtools/kb")
+
+
+def _run(argv, **kw):
+    return subprocess.run(argv, capture_output=True, text=True, stdin=subprocess.DEVNULL, **kw)
+
+
+def _py_version(py: str):
+    try:
+        r = _run([py, "-c", "import sys; print('%d.%d' % sys.version_info[:2])"], timeout=30)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if r.returncode != 0:
+        return None
+    try:
+        return tuple(int(x) for x in r.stdout.strip().split("."))
+    except ValueError:
+        return None
+
+
+def _base_python():
+    if sys.version_info[:2] >= MIN_PY:
+        return sys.executable
+    for name in ("python3.13", "python3.12", "python3"):
+        p = shutil.which(name)
+        if p and (_py_version(p) or (0,)) >= MIN_PY:
+            return p
+    return None
+
+
+def _missing_modules():
+    return [m for m in MODULES if _run([VENV_PY, "-c", "import %s" % m], timeout=60).returncode != 0]
+
+
+def _git(*args):
+    return _run(["git", "-C", REPO, *args], timeout=30)
+
+
+def check() -> list:
+    gaps = []
+    v = _py_version(VENV_PY) if os.access(VENV_PY, os.X_OK) else None
+    if v is None:
+        gaps.append("no .venv (or it does not start)")
+    elif v < MIN_PY:
+        gaps.append(".venv is python %d.%d, need >= %d.%d" % (v + MIN_PY))
+    else:
+        miss = _missing_modules()
+        if miss:
+            gaps.append(".venv lacks %s" % ", ".join(miss))
+    got = _git("config", "--get", "core.hooksPath").stdout.strip()
+    if got != HOOKS_PATH:
+        gaps.append("core.hooksPath = %r (want %r)" % (got, HOOKS_PATH))
+    for rel in EXECUTABLES:
+        p = os.path.join(REPO, rel)
+        if not os.path.isfile(p) or not os.access(p, os.X_OK):
+            gaps.append("%s missing or not executable" % rel)
+    return gaps
+
+
+def fix() -> int:
+    v = _py_version(VENV_PY) if os.access(VENV_PY, os.X_OK) else None
+    if v is None or v < MIN_PY:
+        base = _base_python()
+        if not base:
+            print("setup-dev: no python >= %d.%d found (install one and retry)" % MIN_PY, file=sys.stderr)
+            return 1
+        print("▶ creating .venv (%s)" % base)
+        r = _run([base, "-m", "venv", "--clear", os.path.join(REPO, ".venv")], timeout=300)
+        if r.returncode != 0:
+            print(r.stderr, file=sys.stderr)
+            return 1
+    if _missing_modules():
+        print("▶ installing requirements-dev.txt")
+        r = subprocess.run([VENV_PY, "-m", "pip", "install", "-q", "-r", os.path.join(REPO, "requirements-dev.txt")],
+                           stdin=subprocess.DEVNULL, timeout=900)
+        if r.returncode != 0:
+            return 1
+    if _git("config", "--get", "core.hooksPath").stdout.strip() != HOOKS_PATH:
+        print("▶ git config core.hooksPath %s" % HOOKS_PATH)
+        if _git("config", "core.hooksPath", HOOKS_PATH).returncode != 0:
+            return 1
+    for rel in EXECUTABLES:
+        p = os.path.join(REPO, rel)
+        if os.path.isfile(p) and not os.access(p, os.X_OK):
+            os.chmod(p, os.stat(p).st_mode | 0o111)
+    return 0
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(prog="devtools/setup-dev", description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--check", action="store_true", help="self-check only, change nothing")
+    args = ap.parse_args(argv)
+    if not args.check:
+        rc = fix()
+        if rc:
+            return rc
+    gaps = check()
+    for g in gaps:
+        print("✗ %s" % g)
+    if gaps:
+        print("setup-dev: not ready (%d gaps).%s" % (len(gaps), "" if args.check else
+                                                      " The items above cannot be fixed automatically; handle them "
+                                                      "manually as indicated."))
+        return 1
+    print("✓ setup-dev: ready (.venv %s; core.hooksPath=%s; hooks executable)" % (VENV_PY, HOOKS_PATH))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

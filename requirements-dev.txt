@@ -1,0 +1,4 @@
+# Development / test dependencies (NOT runtime dependencies: the runtime uses only the standard library, see pyproject.toml). Install with devtools/setup-dev (creates .venv and installs these).
+pytest
+pytest-timeout
+pytest-xdist

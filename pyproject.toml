@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "model-accounts"
+dynamic = ["version"]
+description = "Model account pool (Claude / codex / agy / API keys): accounts, quotas, switching. Shared by dev-harness and Gideon."
+readme = "README.md"
+requires-python = ">=3.12"
+# The runtime uses only the standard library (callers installing this package by tag must not be dragged into any third-party dependency); dev / test dependencies go only in requirements-dev.txt.
+dependencies = []
+
+[project.scripts]
+model-accounts = "model_accounts.cli:main"
+
+[tool.setuptools.dynamic]
+version = {attr = "model_accounts.__version__"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+# Package data (the account pool's failure-classification marker lists): if not listed here, the wheel installed by tag does not contain them
+# (measured 2026-11-30: without this section the wheel had 40 .py files and 0 .json). Locked by tests/test_package_data.py.
+# (v0.6.1 removed codex_auto's Node supervisor `.mjs`.)
+[tool.setuptools.package-data]
+model_accounts = ["*.json"]

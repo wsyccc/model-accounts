@@ -1,0 +1,43 @@
+{
+  "mutations": [
+    {
+      "label": "recompute-ignores-the-last-clear",
+      "why": "A clear trusts only newer positive evidence: recomputing no longer drops limits before the latest clear = a just-recovered account is re-blocked by old messages (needs real PG: MODEL_ACCOUNTS_PG_TESTS=1)",
+      "file": "src/model_accounts/ledgerdb.py",
+      "old": "AND observed_at > COALESCE((SELECT at FROM lc), '-infinity'::timestamptz)),",
+      "new": "AND observed_at > '-infinity'::timestamptz),",
+      "tests": [
+        "tests/test_ledger_pg.py::test_clear_only_beats_older_observations"
+      ],
+      "expect_red": [
+        "test_clear_only_beats_older_observations"
+      ]
+    },
+    {
+      "label": "recompute-ignores-the-fingerprint",
+      "why": "Changed credentials invalidate old state (Gideon's approach); not filtering by the latest fingerprint = an old token's auth failure keeps blocking the new token (needs real PG)",
+      "file": "src/model_accounts/ledgerdb.py",
+      "old": "cand AS (SELECT * FROM live WHERE fingerprint = '' OR NOT EXISTS (SELECT 1 FROM fp)",
+      "new": "cand AS (SELECT * FROM live WHERE true OR NOT EXISTS (SELECT 1 FROM fp)",
+      "tests": [
+        "tests/test_ledger_pg.py::test_a_new_credential_voids_the_old_ones_state"
+      ],
+      "expect_red": [
+        "test_a_new_credential_voids_the_old_ones_state"
+      ]
+    },
+    {
+      "label": "recompute-takes-the-earliest-until",
+      "why": "'Until' takes only the later time (unknown = infinitely late); taking the earliest = an old message shortens someone's fresh record (needs real PG)",
+      "file": "src/model_accounts/ledgerdb.py",
+      "old": "pick AS (SELECT * FROM cand ORDER BY COALESCE(until_at, 'infinity'::timestamptz) DESC,",
+      "new": "pick AS (SELECT * FROM cand ORDER BY COALESCE(until_at, 'infinity'::timestamptz) ASC,",
+      "tests": [
+        "tests/test_ledger_pg.py::test_the_latest_until_wins_and_unknown_means_indefinite"
+      ],
+      "expect_red": [
+        "test_the_latest_until_wins_and_unknown_means_indefinite"
+      ]
+    }
+  ]
+}

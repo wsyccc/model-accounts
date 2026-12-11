@@ -1,0 +1,238 @@
+{
+  "mutations": [
+    {
+      "label": "pitfalls-lint-def-by-substring",
+      "why": "The pitfall lint itself: the test a lock points to is found by substring (a mention in a comment / string / nested def counts) -> fake locks pass",
+      "file": "devtools/lib/pitfalls.py",
+      "old": "                elif fn not in defs:\n",
+      "new": "                elif fn not in (_read(os.path.join(repo, tfile)) or \"\"):\n",
+      "tests": [
+        "tests/test_pitfalls_index.py::test_lock_refs_are_matched_by_ast_not_by_substring"
+      ],
+      "expect_red": [
+        "test_lock_refs_are_matched_by_ast_not_by_substring"
+      ]
+    },
+    {
+      "label": "pitfalls-lint-prose-lock-counts",
+      "why": "The pitfall lint itself: lock lines with no extractable test reference (e.g. 'Lock: none') are not reported -> prose passes as a lock",
+      "file": "devtools/lib/pitfalls.py",
+      "old": "            if not got:\n                found.append(_finding(\"lock-line-without-ref\"",
+      "new": "            if False:\n                found.append(_finding(\"lock-line-without-ref\"",
+      "tests": [
+        "tests/test_pitfalls_index.py::test_each_leg_fires_on_a_seeded_bad_pitfall_dir"
+      ],
+      "expect_red": [
+        "test_each_leg_fires_on_a_seeded_bad_pitfall_dir"
+      ]
+    },
+    {
+      "label": "package-data-section-dropped",
+      "why": "package-data-must-be-listed: non-.py files not listed are left out of the wheel; callers installing by tag crash reading the word lists",
+      "file": "pyproject.toml",
+      "old": "model_accounts = [\"*.json\"]",
+      "new": "model_accounts = [\"*.txt\"]",
+      "tests": [
+        "tests/test_package_data.py"
+      ],
+      "expect_red": [
+        "test_every_non_python_file_in_the_package_is_shipped"
+      ]
+    },
+    {
+      "label": "ledger-schema-version-in-one-case-query",
+      "why": "pg-resolves-table-names-at-parse-time: 'does the table exist' and 'read the table' in one CASE; when the table is missing PG errors at parse time and flush cannot return not_initialized",
+      "file": "src/model_accounts/ledgerdb.py",
+      "old": "    rows = cli.query([], \"SELECT json_build_object('has', to_regclass(%s) IS NOT NULL)\" % Q.lit(T_VERSION))\n    if not (rows and rows[0].get(\"has\") is True):\n        return None\n    rows = cli.query([], \"SELECT json_build_object('v', (SELECT max(version) FROM %s))\" % T_VERSION)",
+      "new": "    rows = cli.query([], \"SELECT json_build_object('v', CASE WHEN to_regclass(%s) IS NULL THEN NULL ELSE (SELECT max(version) FROM %s) END)\" % (Q.lit(T_VERSION), T_VERSION))",
+      "tests": [
+        "tests/test_ledger_outbox.py::test_flush_keeps_everything_when_the_ledger_is_missing_or_unreachable"
+      ],
+      "expect_red": [
+        "test_flush_keeps_everything_when_the_ledger_is_missing_or_unreachable"
+      ]
+    },
+    {
+      "label": "ledger-advisory-locks-unsorted",
+      "why": "limit-state-must-not-merge-in-place: 'append + recompute' is serialized by per-key advisory locks; not taking them sorted by (account, scope) within a batch = two machines flushing at once deadlock (the real-PG lock cases are in ledger_pg.json)",
+      "file": "src/model_accounts/ledgerdb.py",
+      "old": "    stmts = [s for r in sorted(recs, key=_lock_order) for s in statements(r)]",
+      "new": "    stmts = [s for r in recs for s in statements(r)]",
+      "tests": [
+        "tests/test_ledger_outbox.py::test_advisory_locks_are_taken_in_key_order"
+      ],
+      "expect_red": [
+        "test_advisory_locks_are_taken_in_key_order"
+      ]
+    },
+    {
+      "label": "agy-usage-keeps-gemini-key",
+      "why": "agy-usage-exits-2-under-gemini-api-key: GEMINI_API_KEY not stripped before reading /usage -> exit 2",
+      "file": "src/model_accounts/collect.py",
+      "old": "    env = {k: v for k, v in os.environ.items() if k != \"GEMINI_API_KEY\"}\n    u = deps.agy_run(",
+      "new": "    env = dict(os.environ)\n    u = deps.agy_run(",
+      "tests": [
+        "tests/test_collect.py::test_tick_writes_everything_and_flushes"
+      ],
+      "expect_red": [
+        "test_tick_writes_everything_and_flushes"
+      ]
+    },
+    {
+      "label": "agy-epoch-zero-reset-taken-literally",
+      "why": "agy-reset-time-epoch-zero-means-no-window: a 1970 reset time taken literally -> dashboard / window gate treat the window as closed",
+      "file": "src/model_accounts/collect.py",
+      "old": "\"resets_at\": ra if ra and ra > 86400 else None,",
+      "new": "\"resets_at\": ra if ra is not None else None,",
+      "tests": [
+        "tests/test_collect.py::test_parse_agy_usage_matches_the_real_shape"
+      ],
+      "expect_red": [
+        "test_parse_agy_usage_matches_the_real_shape"
+      ]
+    },
+    {
+      "label": "agypool-usage-keeps-gemini-key",
+      "why": "agy-usage-exits-2-under-gemini-api-key: agypool does not strip GEMINI_API_KEY when reading login quota",
+      "file": "src/model_accounts/agypool.py",
+      "old": "    env = {k: v for k, v in os.environ.items() if k != \"GEMINI_API_KEY\"}\n    r = (runner or CO._run)(",
+      "new": "    env = dict(os.environ)\n    r = (runner or CO._run)(",
+      "tests": [
+        "tests/test_agy_pool.py::test_read_usage_strips_the_gemini_key"
+      ],
+      "expect_red": [
+        "test_read_usage_strips_the_gemini_key"
+      ]
+    },
+    {
+      "label": "quota-all-cell-never-yields",
+      "why": "codex-all-window-is-a-failed-read-not-a-window: the whole-account failure cell stays on the dashboard after later successful reads (false alert)",
+      "file": "src/model_accounts/quotaboard.py",
+      "old": "        if w == ACCOUNT_WIDE_WINDOW and account_wide_superseded(",
+      "new": "        if False and account_wide_superseded(",
+      "tests": [
+        "tests/test_quota_board.py::test_account_wide_error_cell_is_dropped_once_a_later_read_succeeds"
+      ],
+      "expect_red": [
+        "test_account_wide_error_cell_is_dropped_once_a_later_read_succeeds"
+      ]
+    },
+    {
+      "label": "quota-all-cell-always-hidden",
+      "why": "codex-all-window-is-a-failed-read-not-a-window: the whole-account cell is hidden even when reads keep failing (real outage invisible)",
+      "file": "src/model_accounts/quotaboard.py",
+      "old": "    return any((_f(o.get(\"captured_at\")) or 0.0) > last for o in others)",
+      "new": "    return True",
+      "tests": [
+        "tests/test_quota_board.py::test_account_wide_error_cell_is_dropped_once_a_later_read_succeeds"
+      ],
+      "expect_red": [
+        "test_account_wide_error_cell_is_dropped_once_a_later_read_succeeds"
+      ]
+    },
+    {
+      "label": "voucher-after-reset-rule-dropped",
+      "why": "voucher-is-worth-little-after-the-natural-reset: at the limit, a voucher expiring shortly after the natural reset is not redeemed (three were nearly wasted on 12-05)",
+      "file": "src/model_accounts/voucher.py",
+      "old": "    return ra if expires_at <= ra + AFTER_RESET_SHORT_S else None",
+      "new": "    return (None if ra else None)",
+      "tests": [
+        "tests/test_voucher.py::test_weekly_at_limit_and_voucher_dies_soon_after_the_natural_reset_redeems_now"
+      ],
+      "expect_red": [
+        "test_weekly_at_limit_and_voucher_dies_soon_after_the_natural_reset_redeems_now"
+      ]
+    },
+    {
+      "label": "voucher-after-reset-five-hour-only",
+      "why": "voucher-is-worth-little-after-the-natural-reset: redeems early when only the 5h window is at the limit and the week is not full",
+      "file": "src/model_accounts/voucher.py",
+      "old": "    if float(w[\"used_pct\"]) < CQ.DEFAULT_RESERVE_PCT:\n        return None\n",
+      "new": "",
+      "tests": [
+        "tests/test_voucher.py::test_weekly_at_limit_and_voucher_dies_soon_after_the_natural_reset_redeems_now"
+      ],
+      "expect_red": [
+        "test_weekly_at_limit_and_voucher_dies_soon_after_the_natural_reset_redeems_now"
+      ]
+    },
+    {
+      "label": "voucher-after-reset-no-upper-bound",
+      "why": "voucher-is-worth-little-after-the-natural-reset: redeems vouchers that expire long after the reset (vouchers not close to expiry should be kept for when all three accounts hit the limit)",
+      "file": "src/model_accounts/voucher.py",
+      "old": "    return ra if expires_at <= ra + AFTER_RESET_SHORT_S else None",
+      "new": "    return ra",
+      "tests": [
+        "tests/test_voucher.py::test_weekly_at_limit_and_voucher_dies_soon_after_the_natural_reset_redeems_now"
+      ],
+      "expect_red": [
+        "test_weekly_at_limit_and_voucher_dies_soon_after_the_natural_reset_redeems_now"
+      ]
+    },
+    {
+      "label": "voucher-log-notify-one-mould",
+      "why": "voucher-log-mixes-the-dm-entry-with-account-entries: the DM entry printed in the 'account action: reason' mould as 'voucher None notify:'",
+      "file": "src/model_accounts/collect.py",
+      "old": "    if act == \"notify\":\n",
+      "new": "    if act == \"notify\" and False:\n",
+      "tests": [
+        "tests/test_collect.py::test_voucher_log_lines_tell_the_dm_apart_from_the_per_account_entries"
+      ],
+      "expect_red": [
+        "test_voucher_log_lines_tell_the_dm_apart_from_the_per_account_entries"
+      ]
+    },
+    {
+      "label": "cloudflare-auth-not-excluded",
+      "why": "cloudflare-403-is-not-auth-failure: the auth rule does not exclude Cloudflare block pages first -> a good account is cooled down + re-login alert",
+      "file": "src/model_accounts/ratelimit.py",
+      "old": "        return False                   # the CLI wraps a Cloudflare block page as \"Failed to authenticate\": credentials are fine (`CLOUDFLARE_RE`)\n",
+      "new": "        _cloudflare_ignored = True\n",
+      "tests": [
+        "tests/test_account_cloudflare.py::test_cloudflare_block_page_is_transient_not_auth_failure"
+      ],
+      "expect_red": [
+        "test_cloudflare_block_page_is_transient_not_auth_failure"
+      ]
+    },
+    {
+      "label": "cloudflare-transcript-falls-to-auth",
+      "why": "cloudflare-403-is-not-auth-failure: a 403 block page in the transcript is not classified TRANSIENT first -> falls into AUTH",
+      "file": "src/model_accounts/sessionstate.py",
+      "old": "        if RL.is_cloudflare_block(text, status=status) or RL.is_cloudflare_block(err, status=status):\n",
+      "new": "        if False:\n",
+      "tests": [
+        "tests/test_account_cloudflare.py::test_transcript_api_error_with_cloudflare_is_transient_and_tagged"
+      ],
+      "expect_red": [
+        "test_transcript_api_error_with_cloudflare_is_transient_and_tagged"
+      ]
+    },
+    {
+      "label": "agy-shim-state-not-handed-over",
+      "why": "agy-shim-argv-runs-in-a-process-without-host: the state location is not handed to the fresh process via env -> the shim looks for the host root, crashes, and fails outright",
+      "file": "src/model_accounts/claudepool.py",
+      "old": "            AG.ENV_STATE: state}          # shim is a fresh `python -m model_accounts.agyshim` process: finds the same agy state even without a host root (review M1)\n",
+      "new": "            }\n",
+      "tests": [
+        "tests/test_claude_pool.py::test_agy_choice_argv_runs_in_a_fresh_process_without_host"
+      ],
+      "expect_red": [
+        "test_agy_choice_argv_runs_in_a_fresh_process_without_host"
+      ]
+    },
+    {
+      "label": "pitfall-fresh-probe-keeps-family-blind",
+      "why": "Pitfall card pick/fresh-probe-must-clear-family-blind-flag: after a live probe reads the quota, the provider's Choice.blind still marks it as a blind handout",
+      "file": "src/model_accounts/pool.py",
+      "old": "    blind = bool(blind or (getattr(choice, \"blind\", False) and not probed))\n",
+      "new": "    blind = bool(blind or getattr(choice, \"blind\", False))\n",
+      "tests": [
+        "tests/test_pick_for.py::test_unreadable_quota_is_probed_once_more_before_going_blind"
+      ],
+      "expect_red": [
+        "test_unreadable_quota_is_probed_once_more_before_going_blind"
+      ]
+    }
+  ]
+}

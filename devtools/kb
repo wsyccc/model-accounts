@@ -1,0 +1,68 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""devtools/kb -- knowledge base (docs/) index generation, structure self-check, and "what must I read for this path"
+(rules in devtools/lib/kb.py).
+
+Usage:
+    devtools/kb render              compute the top-level and per-area indexes from AREAS / ROUTES / cards and
+                                    write them (unchanged content is not rewritten)
+    devtools/kb check               structure lint (= the load-bearing test in tests/test_kb.py); rc 1 = problems, listed
+    devtools/kb which <path> ...    which area a path belongs to and which docs the read gate requires first
+                                    (--json for machine-readable output)
+Exit codes: render 0; check 0 clean / 1 problems; which 0. Design doc: docs/design/dev-gates.md, knowledge base section.
+"""
+import argparse
+import json
+import os
+import sys
+
+_REPO = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+sys.path.insert(0, os.path.join(_REPO, "devtools", "lib"))
+
+import kb as KB  # noqa: E402
+
+
+def _rel(path: str) -> str:
+    p = os.path.realpath(path if os.path.isabs(path) else os.path.join(os.getcwd(), path))
+    root = os.path.realpath(_REPO)
+    return os.path.relpath(p, root).replace(os.sep, "/") if p.startswith(root + os.sep) else path
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(prog="devtools/kb", description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="verb", required=True)
+    sub.add_parser("render", help="generate the top-level and per-area indexes")
+    sub.add_parser("check", help="structure lint")
+    w = sub.add_parser("which", help="path -> area + docs the read gate requires")
+    w.add_argument("paths", nargs="+")
+    w.add_argument("--json", action="store_true", help="machine-readable output")
+    a = ap.parse_args(argv)
+    if a.verb == "render":
+        changed = KB.write(_REPO)
+        print("\n".join("wrote %s" % c for c in changed) or "all indexes are up to date")
+        return 0
+    if a.verb == "check":
+        found = KB.scan(_REPO)
+        print(KB.deny_text(found) if found else "knowledge base structure is clean")
+        return 1 if found else 0
+    rows = []
+    for p in a.paths:
+        rel = _rel(p)
+        rows.append({"path": rel, "code": KB.is_code(rel), "areas": list(KB.route(rel) or ()),
+                     "required": KB.required_docs(rel)})
+    if a.json:
+        print(json.dumps(rows, ensure_ascii=False))
+    else:
+        for r in rows:
+            if not r["code"]:
+                print("%s -- not code (the read gate only requires AGENTS.md)" % r["path"])
+                continue
+            print("%s -- area: %s" % (r["path"], " / ".join(r["areas"]) or "(no rule matches: add one to devtools/lib/kb.py::ROUTES)"))
+            for d in r["required"]:
+                print("  read in full first: %s" % d)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

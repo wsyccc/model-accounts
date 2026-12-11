@@ -1,0 +1,75 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""devtools/mutate -- mutation probe CLI: put the bug back in a copy of the repo; the named tests must turn red
+(rules in devtools/lib/mutate.py).
+
+Usage:
+    devtools/mutate run   --spec devtools/mutation-specs/locks.json [--only LABEL ...] [--timeout S] [--json] [--keep]
+    devtools/mutate check --spec F                 validate the spec and anchors only (no tests run)
+    --repo DIR                                     probe another checkout (if omitted: the repo holding this file)
+Exit codes: 0 all red; 1 some no-teeth / expect-miss (toothless lock); 2 some error (probe did not run / bad spec).
+Design doc: docs/design/dev-gates.md §6 (mutation probe).
+"""
+import argparse
+import json
+import os
+import sys
+
+_REPO = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+sys.path.insert(0, os.path.join(_REPO, "devtools", "lib"))
+
+import mutate as M  # noqa: E402
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(prog="devtools/mutate", description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="verb")
+    for name in ("run", "check"):
+        p = sub.add_parser(name)
+        p.add_argument("--spec", required=True, help="mutation spec (JSON)")
+        p.add_argument("--repo", default=_REPO, help="repo to probe (if omitted: this repo)")
+        p.add_argument("--only", action="append", help="run only these labels (repeatable)")
+        if name == "run":
+            p.add_argument("--timeout", type=float, default=M.DEFAULT_TIMEOUT_S, help="upper bound per test command (seconds)")
+            p.add_argument("--json", action="store_true", help="print results as JSON")
+            p.add_argument("--keep", action="store_true", help="keep the copy directory (for debugging)")
+    args = ap.parse_args(argv)
+    if not args.verb:
+        ap.print_help()
+        return 2
+    try:
+        points = M.load_spec_file(args.spec)
+    except (OSError, M.SpecError) as e:
+        print("mutate: %s" % e, file=sys.stderr)
+        return 2
+    if args.only:
+        want = set(args.only)
+        points = [p for p in points if p["label"] in want]
+        if not points:
+            print("mutate: --only selected nothing", file=sys.stderr)
+            return 2
+    repo = os.path.realpath(args.repo)
+    if args.verb == "check":
+        bad = 0
+        for p in points:
+            try:
+                path = M._resolve(repo, p["file"])  # noqa: SLF001
+                with open(path, encoding="utf-8", errors="replace") as fh:
+                    st = M.anchor_state(fh.read(), p["old"], p["new"])
+            except M.SpecError as e:
+                st = str(e)
+            bad += st != M.ANCHOR_OK
+            print("%-28s %s" % (p["label"], st))
+        return 2 if bad else 0
+    results = M.run_points(points, repo=repo, timeout_s=args.timeout, keep=args.keep,
+                           log=lambda s: print(s, file=sys.stderr, flush=True))
+    if args.json:
+        print(json.dumps(results, ensure_ascii=False, indent=2))
+    else:
+        print(M.report(results))
+    return M.exit_code(results)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

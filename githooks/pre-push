@@ -1,0 +1,14 @@
+#!/bin/sh
+# githooks/pre-push -- run the full test suite on the pushed content (.venv/bin/python -m pytest -q -n 4); reject the
+# push if red; verify the version when vX.Y.Z is pushed.
+# Thin shim: all logic in devtools/lib/prepush.py. No env switches at all; never --no-verify (hard rule here).
+# Install: devtools/setup-dev (git config core.hooksPath githooks). Design doc: docs/design/dev-gates.md.
+trap '' PIPE
+REPO="$(cd "$(dirname "$0")/.." && pwd -P)" || { cat >/dev/null; echo "❌ pre-push: cannot locate the repo root -> blocked" >&2; exit 1; }
+PY="$REPO/.venv/bin/python"
+if [ ! -x "$PY" ]; then
+  cat >/dev/null
+  echo "❌ pre-push: $PY missing -> blocked (undecidable is never allowed). Run devtools/setup-dev first." >&2
+  exit 1
+fi
+exec "$PY" "$REPO/devtools/lib/prepush.py" "$@"

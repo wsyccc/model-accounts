@@ -1,0 +1,160 @@
+{
+  "mutations": [
+    {
+      "label": "host-root-guesses-from-file",
+      "why": "Pool move step 1: the host root must not be guessed by walking up from __file__ (installed into site-packages, state would land elsewhere); no env and no slot -> raise",
+      "file": "src/model_accounts/paths.py",
+      "old": "    except _host.HostMissing:\n        raise HostRootUnset(",
+      "new": "    except _host.HostMissing:\n        return os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))\n        raise HostRootUnset(",
+      "tests": [
+        "tests/test_host_slots.py"
+      ],
+      "expect_red": [
+        "test_host_root_is_env_then_slot_then_loud"
+      ]
+    },
+    {
+      "label": "slots-keep-model-tiers",
+      "why": "The model_tiers slot was removed in the move (tiertable stays with the host); keeping it = host still injects it but nobody uses it",
+      "file": "src/model_accounts/host.py",
+      "old": "    \"host_root\": \"callable() -> str:",
+      "new": "    \"model_tiers\": \"callable(engine, spec) -> str\",\n    \"host_root\": \"callable() -> str:",
+      "tests": [
+        "tests/test_host_slots.py"
+      ],
+      "expect_red": [
+        "test_slot_list_is_the_one_the_design_doc_and_the_integration_list_name"
+      ]
+    },
+    {
+      "label": "machine-name-ignores-the-slot",
+      "why": "The local machine name now comes from the host slot machine_name (before the move it imported dev-harness's machineid directly)",
+      "file": "src/model_accounts/token.py",
+      "old": "        return str(_host.get(\"machine_name\")() or \"unknown machine\")",
+      "new": "        return str(_host.get(\"machine_name\") and \"unknown machine\")",
+      "tests": [
+        "tests/test_host_slots.py"
+      ],
+      "expect_red": [
+        "test_machine_name_comes_from_the_host_slot_and_falls_back_in_words"
+      ]
+    },
+    {
+      "label": "tiertable-touched-at-import",
+      "why": "Tier rules go through a host slot, fetched on use; touching the host at import time = the module cannot be imported before the host injects",
+      "file": "src/model_accounts/balance.py",
+      "old": "_tiers = _host.Lazy(\"tiertable\")",
+      "new": "_tiers = _host.get(\"tiertable\")",
+      "tests": [
+        "tests/test_host_slots.py"
+      ],
+      "expect_red": [
+        "test_every_module_imports_with_no_host_injected"
+      ]
+    },
+    {
+      "label": "engine-carry-sends-raw-text-without-redact",
+      "why": "Engine carry-over: if the host injected no redaction slot, carry nothing; never fall back to sending raw text",
+      "file": "src/model_accounts/enginecarry.py",
+      "old": "    from model_accounts import host as _H  # noqa: PLC0415\n    return _H.get(name)\n",
+      "new": "    from model_accounts import host as _H  # noqa: PLC0415\n    return _H.get(name) if name in _H.provided() else (lambda x: x)\n",
+      "tests": [
+        "tests/test_host_slots.py"
+      ],
+      "expect_red": [
+        "test_engine_carry_refuses_to_carry_without_the_redact_slot"
+      ]
+    },
+    {
+      "label": "source-uses-syntax-above-the-floor",
+      "why": "The dev-harness pinned copy runs on a host's system Python 3.9: 3.10+ syntax = account picking / switching breaks on that machine",
+      "file": "src/model_accounts/identity.py",
+      "old": "from __future__ import annotations\n",
+      "new": "from __future__ import annotations\n\n\ndef _floor_probe(x):\n    match x:\n        case _:\n            return x\n",
+      "tests": [
+        "tests/test_py_floor.py"
+      ],
+      "expect_red": [
+        "test_every_source_file_parses_on_the_floor_version"
+      ]
+    },
+    {
+      "label": "conftest-leaves-real-home",
+      "why": "Tests never read real local credentials: not swapping HOME for a temp dir = tests read/write the real ~/.<account>/.oauth-token",
+      "file": "tests/conftest.py",
+      "old": "    \"HOME\": None,\n",
+      "new": "",
+      "tests": [
+        "tests/test_conftest_seal.py"
+      ],
+      "expect_red": [
+        "test_account_state_env_is_sealed_into_temp_dirs_in_every_test"
+      ]
+    },
+    {
+      "label": "token-file-written-directly",
+      "why": "Other processes (every entry point that launches claude) read the setup-token file: a direct write can be read half-written",
+      "file": "src/model_accounts/tokensync.py",
+      "old": "        atomicio.write_text_atomic(path, token + \"\\n\", fsync=True, mode=0o600)",
+      "new": "        open(path, \"w\").write(token + \"\\n\")",
+      "tests": [
+        "tests/test_atomic_write.py"
+      ],
+      "expect_red": [
+        "test_repo_has_no_unatomic_write_to_shared_files"
+      ]
+    },
+    {
+      "label": "store-switch-swallows-unknown-host-root",
+      "why": "dev-review B1: swallowing an unknown host root as 'switch off' = NAS storage silently disabled",
+      "file": "src/model_accounts/codexauth.py",
+      "old": "        root = repo or T._repo()   #",
+      "new": "        root = repo   #",
+      "tests": [
+        "tests/test_host_slots.py"
+      ],
+      "expect_red": [
+        "test_switch_readers_do_not_swallow_an_unknown_host_root"
+      ]
+    },
+    {
+      "label": "flockwait-retries-any-oserror",
+      "why": "Retry only BlockingIOError: a bare except OSError treats EBADF / ENOLCK as 'lock held' and spins until timeout",
+      "file": "src/model_accounts/_internal/flockwait.py",
+      "old": "        except BlockingIOError:\n",
+      "new": "        except OSError:\n",
+      "tests": [
+        "tests/test_internal_helpers.py"
+      ],
+      "expect_red": [
+        "test_a_real_oserror_is_not_mistaken_for_a_busy_lock"
+      ]
+    },
+    {
+      "label": "atomicio-new-files-private-by-default",
+      "why": "The move must not change behavior: writers that pass no mode were 0644 (per umask) in dev-harness",
+      "file": "src/model_accounts/_internal/atomicio.py",
+      "old": "0o666 if mode is None else mode)",
+      "new": "0o600 if mode is None else mode)",
+      "tests": [
+        "tests/test_internal_helpers.py"
+      ],
+      "expect_red": [
+        "test_write_json_atomic_keeps_the_byte_shape_and_modes"
+      ]
+    },
+    {
+      "label": "envfile-last-duplicate-wins",
+      "why": "Same semantics as dev-harness _load-env.sh: on duplicates within a file the first non-empty value wins",
+      "file": "src/model_accounts/_internal/envfile.py",
+      "old": "        if not out.get(key):\n            out[key] = val\n",
+      "new": "        out[key] = val\n",
+      "tests": [
+        "tests/test_internal_helpers.py"
+      ],
+      "expect_red": [
+        "test_envfile_parse_follows_the_loader_semantics"
+      ]
+    }
+  ]
+}
